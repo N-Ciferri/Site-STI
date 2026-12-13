@@ -44,3 +44,9 @@ Pour l'afficher (correction, palier +), ajouter `?python=1` à l'adresse :
 
 Les pages chargent leurs scripts et feuilles de style avec un numéro de version (par exemple `py-runtime.js?v=20261028`).
 Après une modification d'un fichier `.js` ou `.css`, changer ce numéro dans les pages concernées : les navigateurs des élèves prendront alors la nouvelle version au lieu de celle gardée en cache.
+
+## Escape game « Le dernier train »
+
+Sources dans `escape-revision/src/`, construction avec `python3 escape-revision/build.py`.
+Produit la page autonome `pages/le-dernier-train.html` et le paquetage SCORM `escape-revision/dist/le-dernier-train-scorm.zip` (pour ELEA).
+Mode d'emploi complet : `escape-revision/README.md`.
