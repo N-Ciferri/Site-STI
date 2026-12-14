@@ -41,11 +41,14 @@ La page est déjà sur le site, dans la catégorie Terminale :
 
 - Pour en faire un lien depuis une autre page du site : `<a href="pages/le-dernier-train.html">Le dernier train</a>` (depuis l'accueil) ou `<a href="le-dernier-train.html">` (depuis une page du dossier `pages/`).
 - Comme c'est un fichier unique, on peut aussi le copier ailleurs (clé USB, autre site, ENT) et l'ouvrir d'un double clic : il fonctionne sans connexion.
+  Lien de téléchargement direct : https://github.com/N-Ciferri/Site-STI/raw/main/pages/le-dernier-train.html
 
 ## 2. Importer le paquetage SCORM dans ELEA
 
 1. Récupérer le fichier zip : **https://n-ciferri.github.io/Site-STI/escape-revision/dist/le-dernier-train-scorm.zip**
-   (ou dans le dépôt GitHub : `escape-revision/dist/le-dernier-train-scorm.zip`). **Ne pas le décompresser.**
+   Si le site est indisponible, le même fichier se télécharge directement depuis le dépôt :
+   https://github.com/N-Ciferri/Site-STI/raw/main/escape-revision/dist/le-dernier-train-scorm.zip
+   **Ne pas le décompresser.**
 2. Dans le cours ELEA, activer le mode édition, puis **Ajouter une activité ou une ressource > Paquetage SCORM**.
 3. Donner un nom à l'activité et déposer le fichier zip dans la zone **Paquetage**.
 4. Réglages conseillés (leur nom exact peut varier selon la version de Moodle) :
