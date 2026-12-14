@@ -73,6 +73,7 @@ button{ font:inherit; }
 .fiche{ background:#f2e8cf; color:#221a0b; border-radius:6px; max-width:560px; width:100%; max-height:100%; overflow:auto; padding:22px 26px; box-shadow:0 18px 40px rgba(0,0,0,.6); position:relative; font-size:16px; }
 .fiche h3{ margin:0 0 10px; font-size:19px; }
 .fiche .mono{ font-family:var(--mono); }
+.fiche pre.code{ background:#0b0e12; color:#cfe3ff; border:1px solid #2a3442; border-radius:6px; padding:10px 14px; font-size:15px; line-height:1.45; overflow-x:auto; white-space:pre; }
 .fiche table{ border-collapse:collapse; width:100%; font-family:var(--mono); font-size:14px; }
 .fiche td, .fiche th{ border:1px solid #b9a77f; padding:4px 8px; text-align:left; }
 .fiche .fermer{ position:absolute; top:8px; right:10px; appearance:none; border:none; background:none; font-size:26px; line-height:1; cursor:pointer; color:#5a4a2a; }

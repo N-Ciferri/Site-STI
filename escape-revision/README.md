@@ -1,6 +1,6 @@
 # Le dernier train : escape game de révision (Terminale STI2D)
 
-Escape game de révision en « pointer-cliquer », dans l'esprit des escape games Genially, à jouer seul ou en binôme sur un ordinateur (environ 1 h à 1 h 30).
+Escape game de révision en « pointer-cliquer », dans l'esprit des escape games Genially, à jouer seul ou en binôme sur un ordinateur (environ 1 h 15 à 1 h 45).
 Scénario : les élèves se réveillent dans un train de nuit lancé vers une voie fermée. Il faut traverser les voitures jusqu'à la cabine de conduite pour tirer le frein d'urgence.
 
 Chaque voiture est une scène illustrée. On y fouille le décor, on ramasse des objets (inventaire) pour les utiliser ailleurs, et on ouvre des cadenas, un coffre, des armoires… Les portes restent ouvertes : on peut revenir en arrière chercher un objet oublié.
@@ -10,10 +10,10 @@ Certaines énigmes ne demandent que de l'observation, d'autres une notion de l'a
 |---|---|---|
 | 1 · Couchettes | cadenas à 3 couleurs (chiffres cachés dans le décor), tournevis, boîtier de la porte à recâbler | logique combinatoire : S = (A OU B) ET (NON C) |
 | 2 · Bar | ticket de caisse en hexadécimal → cadenas à lettres du réfrigérateur ; fusible à remettre dans l'armoire | hexadécimal → décimal → ASCII ; chaîne d'énergie |
-| 3 · Bureau du contrôleur | documents à recouper → code du coffre ; lecteur de badge à reconstruire | retour sur investissement ; chaîne d'information |
-| 4 · Fourgon | scène dans le noir, à explorer à la lampe torche ; roues dentées à choisir pour le treuil | engrenages : N sortie = N entrée × (Z menant ÷ Z mené) |
-| 5 · Couchettes | sonde à rapporter de la voiture 4, thermostat à régler, simulation de la nuit | régulation tout ou rien à hystérésis, boucle fermée |
-| 6 · Cabine | mot de passe reconstitué avec les 5 fragments de note cachés dans les voitures | (énigme finale) |
+| 3 · Bureau du contrôleur | documents à recouper → code du coffre ; programme Python épinglé au mur → code du tiroir (badge) ; lecteur de badge à reconstruire | retour sur investissement ; algorithmique (boucle, condition) ; chaîne d'information |
+| 4 · Fourgon | scène dans le noir, à explorer à la lampe torche ; étiquettes de bagages → cadenas de la caisse de pièces ; roues dentées à choisir pour le treuil | engrenages : N sortie = N entrée × (Z menant ÷ Z mené) |
+| 5 · Couchettes | sonde à rapporter de la voiture 4, thermostat à régler, simulation de la nuit ; planche à choisir pour réparer la passerelle vers la locomotive | régulation tout ou rien à hystérésis, boucle fermée ; RDM : flexion d'une poutre sur deux appuis, σ = M ÷ (I/v) ≤ Rpe |
+| 6 · Cabine | calibre du disjoncteur du compresseur de frein ; mot de passe reconstitué avec les 5 fragments de note cachés dans les voitures | I = P ÷ U, protection d'un circuit (courant consommé ≤ calibre ≤ courant admissible du câble) ; énigme finale |
 
 Mécaniques : objets cliquables dans les scènes, gros plans, glisser-déposer (ou clic sur la pièce puis sur l'emplacement), molettes de cadenas, clavier de coffre, objets d'inventaire à utiliser sur le décor, chronomètre.
 Trois erreurs d'affilée sur une énigme bloquent le jeu 20 secondes (« signal rouge »). Deux indices par étape : le premier n'est proposé qu'après 3 minutes passées sur l'étape, le second après 6 minutes, et chacun ajoute 2 minutes au chronomètre.
@@ -80,9 +80,9 @@ Ne pas modifier directement `pages/le-dernier-train.html` ni `dist/` : ils sont 
 |---|---|
 | 1 | Ramasser la page de cours (table ASCII) sur la couchette. Valise : rouge 4 (plaque), bleu 7 (oreiller), vert 2 (bouteille) → **472** → tournevis + fragment ● E. Tournevis sur le boîtier de la porte. Boîtier : **OU** (case 1), **NON** (case 2), **ET** (case 3), puis A = 1, B = 0, C = 0. |
 | 2 | Ticket de caisse : 47 4C 41 43 45 = 71 76 65 67 69 → **GLACE** → fusible + fragment ★ N. Armoire : fusible dans le porte-fusible ; alimentation → **Alimenter**, batterie → **Stocker**, variateur → **Distribuer**, moteur → **Convertir**, réducteur → **Transmettre**. |
-| 3 | 4 200 ÷ (1 100 − 400) = 6 ans ; installation janvier 2026 → coffre **2032** → lampe torche, badge, fragment ■ F. Lecteur : capteur **lecteur RFID**, actionneur **électroaimant**, puis badge sur la zone de lecture. |
-| 4 | Plaques : moteur 1 500 tr/min, tambour 600 tr/min → rapport 2/5 : roues **20 et 50** (ou 30 et 75). Valise éventrée → sonde. Marque à la craie → fragment ▲ R. |
-| 5 | Sonde dans le schéma, seuils **19 °C et 21 °C**, **boucle fermée**, lancer le chauffage. Vitre dégelée → fragment ◆ I. |
-| 6 | Ordre des symboles ■ ▲ ● ◆ ★ → **FREIN**. |
+| 3 | 4 200 ÷ (1 100 − 400) = 6 ans ; installation janvier 2026 → coffre **2032** → lampe torche, fragment ■ F. Programme du pense-bête : 100 + 1 − 2 + 9 − 4 + 25 → tiroir **129** → badge. Lecteur : capteur **lecteur RFID**, actionneur **électroaimant**, puis badge sur la zone de lecture. |
+| 4 | Étiquettes rouges : petite valise rose 8, valise à roulettes bleue 3, grosse valise marron 5 → caisse **835** (du plus petit au plus grand). Plaques : moteur 1 500 tr/min, tambour 600 tr/min → rapport 2/5 : roues **20 et 50** (ou 30 et 75). Valise éventrée → sonde. Marque à la craie → fragment ▲ R. |
+| 5 | Sonde dans le schéma, seuils **19 °C et 21 °C**, **boucle fermée**, lancer le chauffage. Vitre dégelée → fragment ◆ I. Porte → passerelle : M = 1 000 × 1 200 ÷ 4 = 300 000 N·mm ; planche **200 × 35** : I/v ≈ 40 833 mm³, σ ≈ 7,3 MPa ≤ 10 MPa (200 × 18 : 27,8 ; 300 × 22 : 12,4 ; 200 × 27 : 12,3 MPa). |
+| 6 | Compresseur : I = 3 200 ÷ 230 ≈ 13,9 A, câble 1,5 mm² limité à 16 A → disjoncteur **16 A**. Ordre des symboles ■ ▲ ● ◆ ★ → **FREIN**. |
 
 Les réponses sont vérifiées dans le navigateur : un élève qui sait lire le code source de la page pourrait les trouver. Pour une séance de révision, cela ne pose en général pas de problème.
