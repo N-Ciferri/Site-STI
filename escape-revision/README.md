@@ -1,22 +1,23 @@
 # Le dernier train : escape game de révision (Terminale STI2D)
 
-Parcours de révision ludique d'environ 2 h, en individuel ou en binôme sur poste informatique.
-Neuf « voitures » à traverser dans l'ordre, chacune bloquée par une énigme sur une notion de l'année :
+Escape game de révision en « pointer-cliquer », dans l'esprit des escape games Genially, à jouer seul ou en binôme sur un ordinateur (environ 1 h à 1 h 30).
+Scénario : les élèves se réveillent dans un train de nuit lancé vers une voie fermée. Il faut traverser les voitures jusqu'à la cabine de conduite pour tirer le frein d'urgence.
 
-| Voiture | Notion | Mécanique |
+Chaque voiture est une scène dessinée. On y fouille le décor, on ramasse des objets (inventaire) pour les utiliser ailleurs, et on ouvre des cadenas, un coffre, des armoires… Les portes restent ouvertes : on peut revenir en arrière chercher un objet oublié.
+Certaines énigmes ne demandent que de l'observation, d'autres une notion de l'année :
+
+| Voiture | Énigmes | Notion |
 |---|---|---|
-| 1 | Logique combinatoire : S = (A OU B) ET (NON C) | interrupteurs cliquables, schéma en direct |
-| 2 | Hexadécimal → décimal → ASCII | saisie + cadenas à lettre |
-| 3 | Chaîne d'information : capteurs, actionneurs | association cliquable + glisser-déposer |
-| 4 | Chaîne d'énergie : Alimenter, Distribuer, Convertir, Transmettre, Stocker | glisser-déposer sur un schéma |
-| 5 | Analyse de cycle de vie | liste à remettre dans l'ordre |
-| 6 | Retour sur investissement | cadenas à molettes |
-| 7 | Régulation tout ou rien à hystérésis, boucle fermée | curseur, courbe en direct, questions |
-| 8 | Engrenages : N sortie = N entrée × (Z menant ÷ Z mené) | engrenages animés + saisie |
-| 9 | Aire d'un trapèze puis puissance = aire × puissance surfacique | choix de formule + saisies |
+| 1 · Couchettes | cadenas à 3 couleurs (chiffres cachés dans le décor), tournevis, boîtier de la porte à recâbler | logique combinatoire : S = (A OU B) ET (NON C) |
+| 2 · Bar | ticket de caisse en hexadécimal → cadenas à lettres du réfrigérateur ; fusible à remettre dans l'armoire | hexadécimal → décimal → ASCII ; chaîne d'énergie |
+| 3 · Bureau du contrôleur | documents à recouper → code du coffre ; lecteur de badge à reconstruire | retour sur investissement ; chaîne d'information |
+| 4 · Fourgon | scène dans le noir, à explorer à la lampe torche ; roues dentées à choisir pour le treuil | engrenages : N sortie = N entrée × (Z menant ÷ Z mené) |
+| 5 · Couchettes | sonde à rapporter de la voiture 4, thermostat à régler, simulation de la nuit | régulation tout ou rien à hystérésis, boucle fermée |
+| 6 · Cabine | mot de passe reconstitué avec les 5 fragments de note cachés dans les voitures | (énigme finale) |
 
-Chaque voiture a deux indices progressifs, un retour immédiat (message vert ou rouge) et une seule bonne réponse.
-Tout fonctionne hors ligne : aucun fichier extérieur, aucun son.
+Mécaniques : objets cliquables dans les scènes, gros plans, glisser-déposer (ou clic sur la pièce puis sur l'emplacement), molettes de cadenas, clavier de coffre, objets d'inventaire à utiliser sur le décor, chronomètre.
+Trois erreurs d'affilée sur une énigme bloquent le jeu 20 secondes (« signal rouge »). Deux indices par étape, chacun ajoutant 2 minutes au chronomètre.
+Tout fonctionne hors ligne : décors dessinés en SVG dans le fichier, aucune image ni bibliothèque extérieure, aucun son.
 
 ## Les deux versions
 
@@ -25,11 +26,11 @@ Tout fonctionne hors ligne : aucun fichier extérieur, aucun son.
 | **Page autonome** | `pages/le-dernier-train.html` (un seul fichier) | dans le navigateur (localStorage) |
 | **Paquetage SCORM 1.2** | `escape-revision/dist/le-dernier-train-scorm.zip` | dans ELEA (Moodle), sinon dans le navigateur |
 
-Les deux versions sont construites à partir des **mêmes sources** (dossier `src/`) : le contenu des salles et la vérification des réponses sont écrits une seule fois, dans `src/jeu.js`.
+Les deux versions sont construites à partir des **mêmes sources** (dossier `src/`) : les scènes, les énigmes et la vérification des réponses sont écrits une seule fois, dans `src/jeu.js`.
 
 ### Ce que permet chaque version pour reprendre une partie
 
-- **Page autonome :** si l'élève recharge la page ou la rouvre plus tard **sur le même ordinateur et le même navigateur**, il reprend à la voiture où il s'était arrêté.
+- **Page autonome :** si l'élève recharge la page ou la rouvre plus tard **sur le même ordinateur et le même navigateur**, il reprend là où il s'était arrêté, avec son inventaire.
   En revanche, **changer de poste ne permet pas de reprendre** (ni changer de navigateur, ni la navigation privée, ni un poste réinitialisé) : la sauvegarde reste dans le navigateur de l'ordinateur utilisé.
 - **SCORM dans ELEA :** la progression est enregistrée **par Moodle, dans le compte de l'élève**. L'élève peut reprendre **sur n'importe quel poste**, à condition de **se reconnecter à ELEA avec son propre compte** et de rouvrir l'activité.
   C'est la seule façon de reprendre d'un poste à l'autre.
@@ -54,16 +55,16 @@ La page est déjà sur le site, dans la catégorie Terminale :
 4. Réglages conseillés (leur nom exact peut varier selon la version de Moodle) :
    - **Affichage** : « Page actuelle » ou « Nouvelle fenêtre », au choix ;
    - **Tentatives** : laisser les tentatives illimitées et **ne pas forcer de nouvelle tentative**, pour que l'élève retrouve sa progression ;
-   - **Achèvement d'activité** : « Statut requis : terminé » (le jeu envoie « completed » quand la voiture 9 est validée).
+   - **Achèvement d'activité** : « Statut requis : terminé » (le jeu envoie « completed » quand le frein d'urgence est tiré).
 5. Enregistrer. Aucune note n'est transmise : seule la complétion (en cours / terminé) remonte dans ELEA.
 
 Détail technique : le paquetage contient `imsmanifest.xml` (un seul SCO, `index.html`) et `index.html` (le jeu, CSS et JS intégrés).
-Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appelle `LMSInitialize`, relit `cmi.suspend_data`, puis à chaque voiture validée et en quittant la page écrit `cmi.suspend_data`, `cmi.core.lesson_status` (« incomplete » puis « completed ») et appelle `LMSCommit`. Hors de Moodle, il utilise le navigateur, sans erreur.
+Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appelle `LMSInitialize`, relit `cmi.suspend_data`, puis à chaque progression (objet ramassé, énigme résolue) et en quittant la page écrit `cmi.suspend_data`, `cmi.core.lesson_status` (« incomplete » puis « completed ») et appelle `LMSCommit`. Hors de Moodle, il utilise le navigateur, sans erreur.
 
 ## 3. Modifier le jeu
 
 1. Modifier les fichiers du dossier `escape-revision/src/` :
-   - `jeu.js` : textes, indices, valeurs numériques et réponses de chaque voiture (chercher « SOLUTION ») ;
+   - `jeu.js` : dessins, textes, indices, valeurs numériques et réponses de chaque voiture (chercher « SOLUTION ») ;
    - `jeu.css` : apparence ;
    - `scorm.js`, `stockage-local.js` : sauvegarde (normalement rien à changer).
 2. Reconstruire les deux versions : `python3 escape-revision/build.py`
@@ -72,18 +73,15 @@ Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appel
 
 Ne pas modifier directement `pages/le-dernier-train.html` ni `dist/` : ils sont écrasés à chaque construction.
 
-## Réponses (pour l'enseignant)
+## Solution complète (pour l'enseignant)
 
-| Voiture | Réponse |
+| Voiture | Étapes |
 |---|---|
-| 1 | A = 1, B = 0, C = 0 |
-| 2 | 4E = 78 → « N » |
-| 3 | interrupteur → appui, LDR → luminosité, PIR → présence, température → température, RFID → identifiant ; LED → lumière, buzzer → son, servomoteur → angle précis, moteur → rotation continue, électroaimant → attirer ; chaîne : RFID → microcontrôleur → électroaimant |
-| 4 | Alimenter → Distribuer → Convertir → Transmettre, Stocker en dérivation |
-| 5 | extraction → production → distribution → utilisation → fin de vie |
-| 6 | 4 200 ÷ 700 = 6 ans = **72** mois |
-| 7 | chauffage **éteint** ; **boucle fermée** |
-| 8 | 1 500 × 20 ÷ 50 = **600** tr/min |
-| 9 | trapèze ; aire = (3 + 2) × 1,2 ÷ 2 = **3** m² ; P = 3 × 150 = **450** W |
+| 1 | Ramasser la page de cours (table ASCII) sur la couchette. Valise : rouge 4 (plaque), bleu 7 (oreiller), vert 2 (bouteille) → **472** → tournevis + fragment ● E. Tournevis sur le boîtier de la porte. Boîtier : **OU** (case 1), **NON** (case 2), **ET** (case 3), puis A = 1, B = 0, C = 0. |
+| 2 | Ticket de caisse : 47 4C 41 43 45 = 71 76 65 67 69 → **GLACE** → fusible + fragment ★ N. Armoire : fusible dans le porte-fusible ; alimentation → **Alimenter**, batterie → **Stocker**, variateur → **Distribuer**, moteur → **Convertir**, réducteur → **Transmettre**. |
+| 3 | 4 200 ÷ (1 100 − 400) = 6 ans ; installation janvier 2026 → coffre **2032** → lampe torche, badge, fragment ■ F. Lecteur : capteur **lecteur RFID**, actionneur **électroaimant**, puis badge sur la zone de lecture. |
+| 4 | Plaques : moteur 1 500 tr/min, tambour 600 tr/min → rapport 2/5 : roues **20 et 50** (ou 30 et 75). Valise éventrée → sonde. Marque à la craie → fragment ▲ R. |
+| 5 | Sonde dans le schéma, seuils **19 °C et 21 °C**, **boucle fermée**, lancer le chauffage. Vitre dégelée → fragment ◆ I. |
+| 6 | Ordre des symboles ■ ▲ ● ◆ ★ → **FREIN**. |
 
 Les réponses sont vérifiées dans le navigateur : un élève qui sait lire le code source de la page pourrait les trouver. Pour une séance de révision, cela ne pose en général pas de problème.
