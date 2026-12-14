@@ -3,7 +3,7 @@
 Escape game de révision en « pointer-cliquer », dans l'esprit des escape games Genially, à jouer seul ou en binôme sur un ordinateur (environ 1 h à 1 h 30).
 Scénario : les élèves se réveillent dans un train de nuit lancé vers une voie fermée. Il faut traverser les voitures jusqu'à la cabine de conduite pour tirer le frein d'urgence.
 
-Chaque voiture est une scène dessinée. On y fouille le décor, on ramasse des objets (inventaire) pour les utiliser ailleurs, et on ouvre des cadenas, un coffre, des armoires… Les portes restent ouvertes : on peut revenir en arrière chercher un objet oublié.
+Chaque voiture est une scène illustrée. On y fouille le décor, on ramasse des objets (inventaire) pour les utiliser ailleurs, et on ouvre des cadenas, un coffre, des armoires… Les portes restent ouvertes : on peut revenir en arrière chercher un objet oublié.
 Certaines énigmes ne demandent que de l'observation, d'autres une notion de l'année :
 
 | Voiture | Énigmes | Notion |
@@ -16,8 +16,8 @@ Certaines énigmes ne demandent que de l'observation, d'autres une notion de l'a
 | 6 · Cabine | mot de passe reconstitué avec les 5 fragments de note cachés dans les voitures | (énigme finale) |
 
 Mécaniques : objets cliquables dans les scènes, gros plans, glisser-déposer (ou clic sur la pièce puis sur l'emplacement), molettes de cadenas, clavier de coffre, objets d'inventaire à utiliser sur le décor, chronomètre.
-Trois erreurs d'affilée sur une énigme bloquent le jeu 20 secondes (« signal rouge »). Deux indices par étape, chacun ajoutant 2 minutes au chronomètre.
-Tout fonctionne hors ligne : décors dessinés en SVG dans le fichier, aucune image ni bibliothèque extérieure, aucun son.
+Trois erreurs d'affilée sur une énigme bloquent le jeu 20 secondes (« signal rouge »). Deux indices par étape : le premier n'est proposé qu'après 3 minutes passées sur l'étape, le second après 6 minutes, et chacun ajoute 2 minutes au chronomètre.
+Tout fonctionne hors ligne : les illustrations sont intégrées dans le fichier (aucune image ni bibliothèque à télécharger), aucun son. Les chiffres, inscriptions et changements d'état (porte ouverte, coffre ouvert, dégel…) sont dessinés par-dessus les illustrations, et les gros plans des énigmes sont dessinés en SVG.
 
 ## Les deux versions
 
@@ -58,7 +58,7 @@ La page est déjà sur le site, dans la catégorie Terminale :
    - **Achèvement d'activité** : « Statut requis : terminé » (le jeu envoie « completed » quand le frein d'urgence est tiré).
 5. Enregistrer. Aucune note n'est transmise : seule la complétion (en cours / terminé) remonte dans ELEA.
 
-Détail technique : le paquetage contient `imsmanifest.xml` (un seul SCO, `index.html`) et `index.html` (le jeu, CSS et JS intégrés).
+Détail technique : le paquetage contient `imsmanifest.xml` (un seul SCO, `index.html`) et `index.html` (le jeu, avec CSS, JS et images intégrés).
 Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appelle `LMSInitialize`, relit `cmi.suspend_data`, puis à chaque progression (objet ramassé, énigme résolue) et en quittant la page écrit `cmi.suspend_data`, `cmi.core.lesson_status` (« incomplete » puis « completed ») et appelle `LMSCommit`. Hors de Moodle, il utilise le navigateur, sans erreur.
 
 ## 3. Modifier le jeu
@@ -66,9 +66,10 @@ Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appel
 1. Modifier les fichiers du dossier `escape-revision/src/` :
    - `jeu.js` : dessins, textes, indices, valeurs numériques et réponses de chaque voiture (chercher « SOLUTION ») ;
    - `jeu.css` : apparence ;
+   - `img/` : les illustrations des scènes (`voiture1.webp` à `voiture5.webp`, `cabine.webp`, `quai.webp`, `arrivee.webp`), au format WebP 1600 × 900 (16:9). Pour en remplacer une, garder le même nom et le même cadrage : les zones cliquables de chaque voiture sont placées sur les objets de l'image (coordonnées dans `jeu.js`, sur une scène de 1000 × 560). Les illustrations ne contiennent aucun texte ni chiffre : ceux qui servent aux énigmes sont ajoutés par `jeu.js` ;
    - `scorm.js`, `stockage-local.js` : sauvegarde (normalement rien à changer).
 2. Reconstruire les deux versions : `python3 escape-revision/build.py`
-   (Python 3, sans aucune installation). Cela régénère la page autonome, le dossier `dist/scorm/` et le zip.
+   (Python 3, sans aucune installation). Les images de `src/img/` sont intégrées dans le fichier. Cela régénère la page autonome, le dossier `dist/scorm/` et le zip.
 3. Réimporter le nouveau zip dans ELEA si besoin (dans les réglages de l'activité SCORM existante).
 
 Ne pas modifier directement `pages/le-dernier-train.html` ni `dist/` : ils sont écrasés à chaque construction.

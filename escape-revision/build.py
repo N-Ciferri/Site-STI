@@ -5,7 +5,7 @@
 
 Produit :
   1. pages/le-dernier-train.html
-       page autonome, un seul fichier (CSS et JS intégrés), sauvegarde en localStorage ;
+       page autonome, un seul fichier (CSS, JS et images intégrés), sauvegarde en localStorage ;
   2. escape-revision/dist/scorm/            (index.html + imsmanifest.xml)
      escape-revision/dist/le-dernier-train-scorm.zip
        paquetage SCORM 1.2 à importer dans ELEA / Moodle (repli localStorage hors Moodle).
@@ -13,6 +13,8 @@ Produit :
 Le contenu du jeu (src/jeu.js) est le même dans les deux livrables : seule la sauvegarde change.
 Aucune dépendance : bibliothèque standard de Python uniquement.
 """
+import base64
+import json
 import pathlib
 import zipfile
 
@@ -34,10 +36,18 @@ def script(code):
     return "<script>\n" + code.rstrip() + "\n</script>"
 
 
+def images():
+    # décors (src/img/*.webp) intégrés dans la page : le fichier reste autonome et fonctionne hors ligne
+    donnees = {f.stem: "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode("ascii")
+               for f in sorted((SRC / "img").glob("*.webp"))}
+    return "window.EscapeImages = " + json.dumps(donnees) + ";"
+
+
 def page(scripts):
     modele = lire("page.html")
     css = lire("jeu.css")
-    return modele.replace("/*CSS*/", css.rstrip()).replace("/*SCRIPTS*/", "\n".join(script(lire(n)) for n in scripts))
+    codes = [images()] + [lire(n) for n in scripts]
+    return modele.replace("/*CSS*/", css.rstrip()).replace("/*SCRIPTS*/", "\n".join(script(c) for c in codes))
 
 
 MANIFEST = """<?xml version="1.0" encoding="UTF-8"?>

@@ -104,6 +104,24 @@
     return g;
   }
 
+  // Fond illustré de la scène (images intégrées par build.py dans window.EscapeImages)
+  function fond(sc, nom){
+    var src = (window.EscapeImages || {})[nom];
+    sc.fond = src || null;
+    if(src) sc.c("decor").appendChild(s("image", { href:src, x:0, y:-1, width:1000, height:562.5, preserveAspectRatio:"none" }));
+    else sc.c("decor").appendChild(s("rect", { x:0, y:0, width:1000, height:560, fill:"#151b24" }));
+  }
+  // Tampon : recopie un morceau du fond décalé de (dx, dy) sur le rectangle donné,
+  // pour effacer de l'illustration un objet que l'on a ramassé ou ouvert.
+  function tampon(sc, x, y, w, hh, dx, dy){
+    if(!sc.fond) return;
+    var id = nouvelId("tampon"), flou = nouvelId("flou");
+    sc.defs.appendChild(s("filter", { id:flou, x:"-20%", y:"-20%", width:"140%", height:"140%" }, s("feGaussianBlur", { stdDeviation:"5" })));
+    sc.defs.appendChild(s("mask", { id:id, maskUnits:"userSpaceOnUse", x:0, y:0, width:1000, height:560 },
+      s("rect", { x:x, y:y, width:w, height:hh, rx:Math.min(w, hh) / 3, fill:"#fff", filter:"url(#" + flou + ")" })));
+    sc.c("decor").appendChild(s("image", { href:sc.fond, x:-dx, y:-1 - dy, width:1000, height:562.5, preserveAspectRatio:"none", mask:"url(#" + id + ")" }));
+  }
+
   /* Pièces à glisser-déposer (dans les gros plans).
      Glisser à la souris ou au doigt, ou cliquer la pièce puis l'emplacement (clavier : Entrée). */
   function Plateau(sc, onChange){
@@ -336,14 +354,7 @@
       s("circle", { cx:cx, cy:cy, r:Math.max(7, rp * .28), fill:"#0b0e12", stroke:"#93a1b3", "stroke-width":1.5 }));
   }
 
-  // Feuille de papier dessinée
-  function papier(parent, x, y, w, hh, rot, lignes){
-    var g = s("g", { transform:"rotate(" + (rot || 0) + " " + (x + w / 2) + " " + (y + hh / 2) + ")" },
-      s("rect", { x:x, y:y, width:w, height:hh, fill:"#ece2c8", stroke:"#b9a77f" }));
-    for(var i = 0; i < (lignes || 3); i++) g.appendChild(s("line", { x1:x + 8, x2:x + w - 8 - (i % 2) * 14, y1:y + 12 + i * 9, y2:y + 12 + i * 9, stroke:"#9a8a6a", "stroke-width":2 }));
-    parent.appendChild(g);
-    return g;
-  }
+  // Fragment de note (symbole + lettre), en HTML pour les messages
   function fragmentDessin(sym, lettre){
     return '<span class="fragment"><span class="sym">' + sym + '</span><span class="let">' + lettre + '</span></span>';
   }
@@ -389,7 +400,6 @@
       titre:"Voiture 1 · couchettes",
       intro:"Vous vous réveillez dans un compartiment couchettes. Le train roule à vive allure, le couloir est désert et la porte vers la voiture 2 est verrouillée. Dans le haut-parleur, une annonce grésille : « … voie fermée après la gare de Vacances… freinage impossible depuis le poste central… ». Il faut rejoindre la cabine de conduite.",
       porteFermee:"La porte est verrouillée électriquement. Son boîtier de commande est juste à côté.",
-      fenetres:[350],
       etapes:[
         { fait:function(){ return J.f("valise"); }, objectif:"Ouvrir la valise.",
           indices:["Le cadenas de la valise a trois molettes de couleurs : rouge, bleu, vert. Cherchez des chiffres de ces couleurs dans le compartiment.",
@@ -401,48 +411,36 @@
           indices:["La notice donne l'équation : il faut d'abord combiner A et B, inverser C, puis réunir les deux résultats.",
                    "Case 1 : OU (≥1). Case 2 : NON. Case 3 : ET (&). B est hors service et reste à 0 : pour S = 1, il faut A = 1 et C = 0."] }
       ],
+      image:"voiture1",
+      porte:{ x:808, y:28, w:110, h:510, feu:[845, 43] },
       dessiner:function(sc){
         var o = sc.c("objets");
-        // couchettes à gauche
-        o.appendChild(s("rect", { x:70, y:160, width:250, height:240, fill:"#232d39" }));
-        o.appendChild(s("rect", { x:70, y:200, width:250, height:26, rx:4, fill:"#3b4a5e" }));
-        o.appendChild(s("rect", { x:70, y:226, width:250, height:10, fill:"#18202a" }));
-        o.appendChild(s("rect", { x:70, y:330, width:250, height:30, rx:4, fill:"#3b4a5e" }));
-        o.appendChild(s("rect", { x:70, y:360, width:250, height:40, fill:"#18202a" }));
-        o.appendChild(s("path", { d:"M300 200 V400 M318 200 V400 M300 250 H318 M300 290 H318 M300 330 H318", stroke:"#6b7a8d", "stroke-width":3 }));
-        // oreiller bleu brodé « 7 »
-        o.appendChild(s("rect", { x:84, y:306, width:92, height:30, rx:12, fill:"#2f6fb0" }));
-        o.appendChild(texte(130, 331, "7", "chiffre-oreiller", "middle"));
-        // couverture et feuille
-        o.appendChild(s("rect", { x:180, y:322, width:116, height:14, rx:4, fill:"#5b3a3a" }));
-        if(!J.a("table")) papier(o, 200, 300, 50, 28, -8, 2);
-        // plaque rouge du compartiment
-        o.appendChild(s("rect", { x:600, y:60, width:90, height:64, rx:6, fill:"#9e2b25", stroke:"#5e1612", "stroke-width":3 }));
-        o.appendChild(texte(645, 80, "COMPARTIMENT", "plaque-txt", "middle"));
-        o.appendChild(texte(645, 116, "4", "chiffre-plaque", "middle"));
-        // tablette sous la fenêtre, bouteille verte
-        o.appendChild(s("rect", { x:380, y:270, width:150, height:12, rx:3, fill:"#5a412b" }));
-        o.appendChild(s("path", { d:"M392 282 L400 330 M518 282 L510 330", stroke:"#5a412b", "stroke-width":5 }));
-        o.appendChild(s("path", { d:"M450 270 V214 q0 -8 6 -12 V188 h12 v14 q6 4 6 12 V270 Z", fill:"#2e7d4f", stroke:"#1b4d30", "stroke-width":2 }));
-        o.appendChild(s("rect", { x:452, y:224, width:20, height:28, fill:"#2fbf71" }));
-        o.appendChild(texte(462, 245, "2", "chiffre-etiquette", "middle"));
-        // valise par terre
-        var ouverte = J.f("valise");
-        o.appendChild(s("rect", { x:560, y:410, width:170, height:100, rx:10, fill:"#6e4a2c", stroke:"#3e2814", "stroke-width":3 }));
-        if(ouverte) o.appendChild(s("path", { d:"M560 410 L585 350 H755 L730 410 Z", fill:"#5a3c23", stroke:"#3e2814", "stroke-width":3 }));
-        else o.appendChild(s("rect", { x:625, y:398, width:40, height:14, rx:5, fill:"none", stroke:"#3e2814", "stroke-width":5 }));
-        o.appendChild(s("rect", { x:630, y:446, width:30, height:22, rx:3, fill:"#c3a24a" }));
+        // inscriptions ajoutées sur l'illustration
+        o.appendChild(s("text", { x:300, y:386, class:"chiffre-oreiller", "text-anchor":"middle", transform:"rotate(-4 300 376)" }, "7"));
+        o.appendChild(s("text", { x:707, y:185, class:"plaque-txt", "text-anchor":"middle", style:"font-size:8px" }, "COMPARTIMENT"));
+        o.appendChild(texte(707, 217, "4", "chiffre-plaque", "middle"));
+        o.appendChild(s("rect", { x:532, y:331, width:18, height:18, rx:2, fill:"#2fbf71", stroke:"#1b4d30" }));
+        o.appendChild(s("text", { x:541, y:345, class:"chiffre-etiquette", "text-anchor":"middle", style:"font-size:13px" }, "2"));
+        if(J.a("table")) tampon(sc, 196, 420, 116, 72, 0, 58);
+        // valise ouverte
+        if(J.f("valise")){
+          o.appendChild(s("path", { d:"M572 432 L588 372 H716 L698 432 Z", fill:"#3f2716", stroke:"#2a180c", "stroke-width":3 }));
+          o.appendChild(s("path", { d:"M582 426 L594 380 H706 L692 426 Z", fill:"#5b3a22", stroke:"#2a180c", "stroke-width":1.5 }));
+          o.appendChild(s("path", { d:"M574 432 H696 L692 446 H578 Z", fill:"#1a0f08" }));
+        }
         // boîtier de commande de la porte
-        o.appendChild(s("rect", { x:790, y:210, width:56, height:90, rx:5, fill:J.f("capot") ? "#121821" : "#4a5868", stroke:"#2a3442", "stroke-width":2 }));
-        if(!J.f("capot")) [[798, 218], [838, 218], [798, 292], [838, 292]].forEach(function(p){ o.appendChild(s("circle", { cx:p[0], cy:p[1], r:3, fill:"#aab4c0" })); });
-        else o.appendChild(s("path", { d:"M800 230 h36 M800 250 h20 M800 270 h30", stroke:J.f("porte1") ? "#ffb627" : "#4b5768", "stroke-width":3 }));
+        if(J.f("capot")){
+          o.appendChild(s("rect", { x:934, y:209, width:38, height:58, rx:3, fill:"#121821", stroke:"#2a3442" }));
+          o.appendChild(s("path", { d:"M940 222 h26 M940 237 h14 M940 252 h22", stroke:J.f("porte1") ? "#ffb627" : "#4b5768", "stroke-width":3 }));
+        }
 
-        objet(sc, 76, 300, 106, 42, { nom:"Oreiller", voir:function(){ J.dire("Un oreiller bleu, brodé d'un grand 7. Drôle de décoration."); } });
-        if(!J.a("table")) objet(sc, 190, 290, 70, 48, { nom:"Feuille sur la couchette", voir:function(){ J.prendre("table", "Vous ramassez une page de cours arrachée : une table de codes ASCII. Elle pourra servir."); } });
-        objet(sc, 594, 54, 102, 76, { nom:"Plaque du compartiment", voir:function(){ J.dire("Une plaque rouge : « Compartiment 4 »."); } });
-        objet(sc, 440, 184, 44, 90, { nom:"Bouteille", voir:function(){ J.dire("Une bouteille d'eau gazeuse. Sur l'étiquette verte, un gros 2."); } });
-        objet(sc, 74, 196, 220, 40, { nom:"Couchette du haut", voir:function(){ J.dire("La couchette du haut est vide. Le drap est encore tiède…"); } });
-        objet(sc, 554, 344, 206, 172, { nom:"Valise", voir:function(){
+        objet(sc, 380, 145, 256, 190, { nom:"Fenêtre", voir:function(){ J.dire("Dehors, la campagne défile dans la nuit. Le train roule beaucoup trop vite."); } });
+        objet(sc, 80, 100, 282, 148, { nom:"Couchette du haut", voir:function(){ J.dire("La couchette du haut est vide. Le drap est encore tiède…"); } });
+        objet(sc, 222, 335, 148, 70, { nom:"Oreiller", voir:function(){ J.dire("Un oreiller bleu, brodé d'un grand 7. Drôle de décoration."); } });
+        if(!J.a("table")) objet(sc, 200, 425, 108, 62, { nom:"Feuille sur la couchette", voir:function(){ J.prendre("table", "Vous ramassez une page de cours arrachée : une table de codes ASCII. Elle pourra servir."); } });
+        objet(sc, 662, 164, 92, 64, { nom:"Plaque du compartiment", voir:function(){ J.dire("Une plaque rouge : « Compartiment 4 »."); } });
+        objet(sc, 522, 300, 38, 66, { nom:"Bouteille", voir:function(){ J.dire("Une bouteille d'eau gazeuse. Sur l'étiquette verte, un gros 2."); } });
+        objet(sc, 562, 400, 145, 135, { nom:"Valise", voir:function(){
           if(J.f("valise")) return J.dire("La valise est vide maintenant.");
           J.grosPlan("Valise", function(gp){
             var g = gp.c("objets");
@@ -466,7 +464,7 @@
             });
           });
         } });
-        objet(sc, 784, 204, 68, 102, { nom:"Boîtier de commande de la porte",
+        objet(sc, 922, 196, 62, 84, { nom:"Boîtier de commande de la porte",
           voir:function(){
             if(!J.f("capot")) return J.dire("Le capot du boîtier est fixé par quatre vis cruciformes.");
             if(J.f("porte1")) return J.dire("Le boîtier fonctionne : la porte est ouverte.");
@@ -484,7 +482,6 @@
       titre:"Voiture 2 · bar",
       intro:"La voiture-bar, éclairée par des néons blafards. La porte vers la voiture 3 est une porte motorisée : elle est restée bloquée, et le voyant de l'armoire électrique est rouge.",
       porteFermee:"La porte motorisée ne réagit pas : elle n'est plus alimentée. L'armoire électrique est juste à côté.",
-      fenetres:[70],
       etapes:[
         { fait:function(){ return J.f("frigo"); }, objectif:"Ouvrir le réfrigérateur.",
           indices:["Le dernier ticket de la caisse donne le code du cadenas en hexadécimal. Chaque paire de chiffres est le code d'un caractère. La page de cours trouvée dans la voiture 1 donne les codes ASCII.",
@@ -496,53 +493,26 @@
           indices:["Dans une chaîne d'énergie, l'énergie est fournie (alimenter), mise en réserve (stocker), dosée (distribuer), transformée (convertir), puis amenée jusqu'à la porte (transmettre).",
                    "Alimentation 72 V : Alimenter. Batterie : Stocker. Variateur : Distribuer. Moteur : Convertir. Réducteur et courroie : Transmettre."] }
       ],
+      image:"voiture2",
+      porte:{ x:845, y:118, w:122, h:385, feu:[877, 210] },
       dessiner:function(sc){
         var o = sc.c("objets");
         // ardoise du menu
-        o.appendChild(s("rect", { x:330, y:30, width:220, height:130, rx:4, fill:"#1d2a22", stroke:"#5a412b", "stroke-width":8 }));
-        o.appendChild(texte(440, 62, "MENU", "craie", "middle"));
-        [86, 108, 130].forEach(function(y){ o.appendChild(s("line", { x1:356, x2:520, y1:y, y2:y, stroke:"#cfd8cf", "stroke-width":2, "stroke-dasharray":"30 6 50 8", opacity:.6 })); });
-        // étagères à bouteilles
-        o.appendChild(s("rect", { x:300, y:186, width:270, height:8, fill:"#5a412b" }));
-        o.appendChild(s("rect", { x:300, y:244, width:270, height:8, fill:"#5a412b" }));
-        for(var i = 0; i < 9; i++){
-          var bx = 312 + i * 28, c = ["#2e7d4f", "#7a2e2e", "#c3a24a"][i % 3];
-          o.appendChild(s("path", { d:"M" + bx + " 186 v-30 q0 -6 5 -8 v-10 h6 v10 q5 2 5 8 v30 Z", fill:c, opacity:.9 }));
-          o.appendChild(s("rect", { x:bx, y:224, width:16, height:20, rx:3, fill:"#d8dde3", opacity:.5 }));
+        o.appendChild(texte(598, 156, "MENU", "craie", "middle"));
+        [170, 182].forEach(function(y){ o.appendChild(s("line", { x1:548, x2:648, y1:y, y2:y, stroke:"#cfd8cf", "stroke-width":2, "stroke-dasharray":"22 5 34 6", opacity:.6 })); });
+        // réfrigérateur ouvert : plus de cadenas, lumière intérieure
+        if(J.f("frigo")){
+          tampon(sc, 608, 294, 34, 60, 0, -58);
         }
-        // comptoir
-        o.appendChild(s("rect", { x:70, y:300, width:500, height:110, fill:"#4a3322" }));
-        o.appendChild(s("rect", { x:62, y:290, width:516, height:14, rx:3, fill:"#6e4a2c" }));
-        o.appendChild(s("path", { d:"M70 330 H570 M70 370 H570", stroke:"#3a2618", "stroke-width":2 }));
-        // caisse enregistreuse
-        o.appendChild(s("path", { d:"M110 290 L120 246 H220 L232 290 Z", fill:"#3a4655", stroke:"#1f2731", "stroke-width":2 }));
-        o.appendChild(s("rect", { x:140, y:220, width:60, height:28, rx:3, fill:"#0b1a10", stroke:"#2c4a35", "stroke-width":2 }));
-        o.appendChild(texte(170, 239, "0,00", "lcd-mini", "middle"));
-        o.appendChild(s("path", { d:"M218 248 q14 -10 10 -34", fill:"none", stroke:"#ece2c8", "stroke-width":7 }));
-        // réfrigérateur vitré
-        var frigoOuvert = J.f("frigo");
-        o.appendChild(s("rect", { x:596, y:170, width:130, height:232, rx:6, fill:"#cfd8e3", stroke:"#8794a5", "stroke-width":3 }));
-        o.appendChild(s("rect", { x:608, y:182, width:106, height:208, rx:3, fill:frigoOuvert ? "#e8f3ff" : "#9fc6e8", opacity:.85 }));
-        [240, 300, 350].forEach(function(y){ o.appendChild(s("line", { x1:608, x2:714, y1:y, y2:y, stroke:"#7f97ad", "stroke-width":2 })); });
-        [[620, 228], [650, 228], [630, 288], [670, 340]].forEach(function(p){ o.appendChild(s("rect", { x:p[0], y:p[1], width:22, height:12, rx:3, fill:"#f2f2f2" })); });
-        if(!frigoOuvert){
-          o.appendChild(s("path", { d:"M700 270 v-14 a10 10 0 0 1 20 0 v14", fill:"none", stroke:"#888", "stroke-width":4 }));
-          o.appendChild(s("rect", { x:694, y:268, width:32, height:26, rx:4, fill:"#c3a24a" }));
-        }
-        // armoire électrique
-        var arm = J.f("porte2");
-        o.appendChild(s("rect", { x:744, y:140, width:100, height:200, rx:4, fill:"#59636f", stroke:"#2a3442", "stroke-width":3 }));
-        o.appendChild(s("path", { d:"M794 166 l18 30 h-36 Z", fill:"#ffd23f", stroke:"#222", "stroke-width":2 }));
-        o.appendChild(texte(794, 192, "!", "txt txt-b", "middle"));
-        o.appendChild(s("circle", { cx:794, cy:230, r:7, class:arm ? "voyant vert" : "voyant" }));
-        o.appendChild(s("rect", { x:830, y:236, width:6, height:30, rx:2, fill:"#2a3442" }));
+        o.appendChild(s("circle", { cx:765, cy:210, r:5, class:J.f("porte2") ? "voyant vert" : "voyant" }));
 
-        objet(sc, 324, 24, 232, 142, { nom:"Ardoise du menu", voir:function(){ J.zoom("Menu du bar", "<p class='mono'>Café ……………… 2,00 €<br>Thé ………………… 2,00 €<br>Chocolat chaud … ÉPUISÉ<br>Jambon-beurre … 4,50 €<br>────────────────<br>Les desserts sont au réfrigérateur.<br>Il est fermé au cadenas depuis<br>qu'on nous les vole.</p>"); } });
-        objet(sc, 104, 206, 140, 90, { nom:"Caisse enregistreuse", voir:function(){
+        objet(sc, 320, 160, 232, 165, { nom:"Étagères à bouteilles", voir:function(){ J.dire("Des bouteilles et des verres, alignés avec soin. Rien d'utile."); } });
+        objet(sc, 522, 120, 154, 82, { nom:"Ardoise du menu", voir:function(){ J.zoom("Menu du bar", "<p class='mono'>Café ……………… 2,00 €<br>Thé ………………… 2,00 €<br>Chocolat chaud … ÉPUISÉ<br>Jambon-beurre … 4,50 €<br>────────────────<br>Les desserts sont au réfrigérateur.<br>Il est fermé au cadenas depuis<br>qu'on nous les vole.</p>"); } });
+        objet(sc, 138, 234, 178, 120, { nom:"Caisse enregistreuse", voir:function(){
           J.zoom("Dernier ticket de la caisse", "<p class='mono'>BAR · TRAIN DE NUIT N° 2026<br>────────────────<br>*** MAINTENANCE ***<br>Nouveau code du cadenas<br>du réfrigérateur :<br><br><b>47 4C 41 43 45</b><br><br>(un octet par caractère,<br>écrit en hexadécimal)<br>────────────────<br>Merci de votre visite</p>");
         } });
-        objet(sc, 300, 140, 272, 112, { nom:"Étagères à bouteilles", voir:function(){ J.dire("Des bouteilles vides, alignées avec soin. Rien d'utile."); } });
-        objet(sc, 590, 164, 142, 244, { nom:"Réfrigérateur", voir:function(){
+        objet(sc, 810, 230, 28, 52, { nom:"Bouton de la porte", voir:function(){ J.dire("Le bouton d'ouverture de la porte. Sans courant, il ne fait rien."); } });
+        objet(sc, 552, 210, 132, 235, { nom:"Réfrigérateur", voir:function(){
           if(J.f("frigo")) return J.dire("Le réfrigérateur est ouvert. Il ne reste que des yaourts.");
           J.grosPlan("Cadenas du réfrigérateur", function(gp){
             var g = gp.c("objets");
@@ -566,7 +536,7 @@
             });
           });
         } });
-        objet(sc, 738, 134, 112, 212, { nom:"Armoire électrique", voir:grosPlanArmoire, avec:{ fusible:function(){ grosPlanArmoire(); J.dire("L'armoire est ouverte : prenez de nouveau le fusible en main et cliquez sur le porte-fusible vide."); } } });
+        objet(sc, 686, 184, 102, 148, { nom:"Armoire électrique", voir:grosPlanArmoire, avec:{ fusible:function(){ grosPlanArmoire(); J.dire("L'armoire est ouverte : prenez de nouveau le fusible en main et cliquez sur le porte-fusible vide."); } } });
       }
     },
 
@@ -575,7 +545,6 @@
       titre:"Voiture 3 · bureau du contrôleur",
       intro:"Le bureau du contrôleur. Des papiers en désordre, un coffre-fort au sol. La porte vers le fourgon est tenue par une ventouse magnétique, commandée par un lecteur de badge… dont l'électronique a été démontée.",
       porteFermee:"La porte est maintenue fermée par une ventouse magnétique. Le lecteur de badge, à côté, est éteint.",
-      fenetres:[70],
       etapes:[
         { fait:function(){ return J.f("coffre"); }, objectif:"Ouvrir le coffre-fort.",
           indices:["Le post-it du coffre parle de l'année où les LED seront remboursées. Il faut le temps de retour sur investissement : coût de l'investissement ÷ économie réalisée chaque année.",
@@ -584,46 +553,30 @@
           indices:["La chaîne d'information doit acquérir l'identifiant du badge (capteur), le traiter (microcontrôleur), puis agir sur la ventouse magnétique qui tient la porte (actionneur).",
                    "Capteur : lecteur RFID. Actionneur : électroaimant. Ensuite, prenez le badge en main et cliquez sur la zone de lecture."] }
       ],
+      image:"voiture3",
+      porte:{ x:845, y:76, w:110, h:448, feu:[898, 64] },
       dessiner:function(sc){
         var o = sc.c("objets");
-        // affiche : composition du train
-        o.appendChild(s("rect", { x:320, y:36, width:250, height:120, fill:"#e8eef5", stroke:"#8794a5", "stroke-width":3 }));
-        o.appendChild(texte(445, 60, "COMPOSITION DU TRAIN", "etiq-txt", "middle"));
-        for(var k = 0; k < 6; k++) o.appendChild(s("rect", { x:334 + k * 38, y:80, width:32, height:22, rx:3, fill:k === 2 ? "#ffb627" : (k === 5 ? "#7a2018" : "#2c4a7a") }));
-        o.appendChild(texte(445, 136, "Vous êtes ici : voiture 3", "etiq-txt", "middle"));
-        // porte-manteau et veste
-        o.appendChild(s("path", { d:"M640 400 V90 M620 90 H660", stroke:"#5a412b", "stroke-width":6 }));
-        o.appendChild(s("path", { d:"M640 100 L606 130 L600 260 L680 260 L674 130 Z", fill:"#24324a", stroke:"#141c2a", "stroke-width":2 }));
-        o.appendChild(s("path", { d:"M640 100 L640 260", stroke:"#141c2a", "stroke-width":2 }));
-        o.appendChild(s("circle", { cx:648, cy:170, r:3, fill:"#c3a24a" })); o.appendChild(s("circle", { cx:648, cy:200, r:3, fill:"#c3a24a" }));
-        // bureau
-        o.appendChild(s("rect", { x:270, y:290, width:330, height:16, rx:3, fill:"#6e4a2c" }));
-        o.appendChild(s("rect", { x:280, y:306, width:110, height:100, fill:"#5a3c23" }));
-        o.appendChild(s("rect", { x:580, y:306, width:12, height:100, fill:"#5a3c23" }));
-        papier(o, 300, 258, 70, 32, -6); papier(o, 392, 256, 70, 34, 4); papier(o, 484, 258, 70, 32, -2);
-        // coffre-fort
-        var ouvert = J.f("coffre");
-        o.appendChild(s("rect", { x:80, y:270, width:150, height:140, rx:8, fill:"#3a4655", stroke:"#1f2731", "stroke-width":4 }));
-        if(ouvert) o.appendChild(s("rect", { x:94, y:284, width:122, height:112, fill:"#0d1117" }));
-        else {
-          o.appendChild(s("rect", { x:150, y:300, width:56, height:70, rx:4, fill:"#1f2731" }));
-          o.appendChild(s("circle", { cx:115, cy:340, r:16, fill:"#59636f", stroke:"#aab4c0", "stroke-width":2 }));
+        // tableau blanc : composition du train
+        o.appendChild(s("text", { x:652, y:196, class:"etiq-txt", "text-anchor":"middle", style:"font-size:12px" }, "COMPOSITION DU TRAIN"));
+        for(var k = 0; k < 6; k++) o.appendChild(s("rect", { x:571 + k * 28, y:214, width:24, height:18, rx:3, fill:k === 2 ? "#ffb627" : (k === 5 ? "#7a2018" : "#2c4a7a") }));
+        o.appendChild(s("text", { x:652, y:264, class:"etiq-txt", "text-anchor":"middle", style:"font-size:11px" }, "Vous êtes ici : voiture 3"));
+        // coffre ouvert
+        if(J.f("coffre")){
+          o.appendChild(s("rect", { x:513, y:368, width:88, height:118, rx:3, fill:"#0d1117", stroke:"#1f2731", "stroke-width":3 }));
+          o.appendChild(s("path", { d:"M513 368 L474 350 V502 L513 486 Z", fill:"#4a5563", stroke:"#1f2731", "stroke-width":2 }));
         }
-        o.appendChild(s("rect", { x:96, y:238, width:72, height:36, fill:"#f6e27a", transform:"rotate(-5 132 256)" }));
-        o.appendChild(s("path", { d:"M104 250 h50 M104 260 h40", stroke:"#8a7a2a", "stroke-width":2, transform:"rotate(-5 132 256)" }));
-        // lecteur de badge
-        var ok = J.f("porte3");
-        o.appendChild(s("rect", { x:792, y:220, width:54, height:80, rx:6, fill:"#1b2633", stroke:ok ? "#45d98f" : "#3a4757", "stroke-width":3 }));
-        o.appendChild(s("path", { d:"M810 252 a10 10 0 0 1 0 16 M818 246 a18 18 0 0 1 0 28", stroke:ok ? "#45d98f" : "#3a4757", "stroke-width":2.5, fill:"none" }));
+        o.appendChild(s("circle", { cx:823, cy:240, r:3.5, class:J.f("porte3") ? "voyant vert" : "voyant" }));
 
-        objet(sc, 314, 30, 262, 132, { nom:"Affiche : composition du train", voir:function(){ J.zoom("Composition du train de nuit", "<p class='mono'>1 · Couchettes<br>2 · Bar<br>3 · Service, bureau du contrôleur ← vous êtes ici<br>4 · Fourgon à bagages<br>5 · Couchettes<br>6 · Locomotive (cabine de conduite)</p>"); } });
-        objet(sc, 596, 90, 92, 176, { nom:"Veste du contrôleur", voir:function(){ J.dire("La veste du contrôleur. Dans les poches : un stylo et un vieux ticket de métro. Rien d'utile."); } });
+        objet(sc, 552, 160, 200, 145, { nom:"Affiche : composition du train", voir:function(){ J.zoom("Composition du train de nuit", "<p class='mono'>1 · Couchettes<br>2 · Bar<br>3 · Service, bureau du contrôleur ← vous êtes ici<br>4 · Fourgon à bagages<br>5 · Couchettes<br>6 · Locomotive (cabine de conduite)</p>"); } });
+        objet(sc, 25, 135, 180, 270, { nom:"Veste du contrôleur", voir:function(){ J.dire("La veste et la casquette du contrôleur. Dans les poches : un stylo et un vieux ticket de métro. Rien d'utile."); } });
+        objet(sc, 150, 226, 300, 84, { nom:"Notes au mur", voir:function(){ J.dire("Des notes de service : horaires, consignes de sécurité… Rien sur le coffre."); } });
+        objet(sc, 442, 152, 64, 52, { nom:"Radio", voir:function(){ J.dire("Une vieille radio. Elle ne capte que du grésillement."); } });
         // SOLUTION : 4 200 / (1 100 - 400) = 6 ans ; installation 2026 -> 2032
-        objet(sc, 294, 248, 82, 50, { nom:"Devis", voir:function(){ J.zoom("Devis", "<p class='mono'>DEVIS N° 2025-118<br>Remplacement de l'éclairage du train par des LED<br>────────────────<br>Fourniture et pose : <b>4 200 €</b><br><br>Installation réalisée en <b>janvier 2026</b>.</p>"); } });
-        objet(sc, 386, 246, 82, 52, { nom:"Facture d'électricité", voir:function(){ J.zoom("Ancienne facture", "<p class='mono'>FACTURE D'ÉLECTRICITÉ 2025<br>Éclairage par tubes fluorescents<br>────────────────<br>Coût annuel : <b>1 100 €</b></p>"); } });
-        objet(sc, 478, 248, 82, 50, { nom:"Bilan énergétique", voir:function(){ J.zoom("Bilan énergétique", "<p class='mono'>BILAN APRÈS INSTALLATION DES LED<br>────────────────<br>Coût annuel de l'éclairage avec les LED : <b>400 €</b><br><br>Durée de vie annoncée : 50 000 h.</p>"); } });
-        objet(sc, 90, 232, 90, 50, { nom:"Post-it", voir:function(){ J.zoom("Post-it collé sur le coffre", "<p style='font-size:20px'>Code du coffre :<br><b>l'année où les LED auront été remboursées par les économies d'électricité.</b></p>"); } });
-        objet(sc, 76, 284, 158, 130, { nom:"Coffre-fort", voir:function(){
+        objet(sc, 190, 326, 82, 42, { nom:"Devis", voir:function(){ J.zoom("Devis", "<p class='mono'>DEVIS N° 2025-118<br>Remplacement de l'éclairage du train par des LED<br>────────────────<br>Fourniture et pose : <b>4 200 €</b><br><br>Installation réalisée en <b>janvier 2026</b>.</p>"); } });
+        objet(sc, 272, 324, 100, 44, { nom:"Facture d'électricité", voir:function(){ J.zoom("Ancienne facture", "<p class='mono'>FACTURE D'ÉLECTRICITÉ 2025<br>Éclairage par tubes fluorescents<br>────────────────<br>Coût annuel : <b>1 100 €</b></p>"); } });
+        objet(sc, 372, 324, 110, 44, { nom:"Bilan énergétique", voir:function(){ J.zoom("Bilan énergétique", "<p class='mono'>BILAN APRÈS INSTALLATION DES LED<br>────────────────<br>Coût annuel de l'éclairage avec les LED : <b>400 €</b><br><br>Durée de vie annoncée : 50 000 h.</p>"); } });
+        objet(sc, 500, 355, 112, 142, { nom:"Coffre-fort", voir:function(){
           if(J.f("coffre")) return J.dire("Le coffre est vide.");
           J.grosPlan("Coffre-fort", function(gp){
             var g = gp.c("objets");
@@ -641,7 +594,8 @@
             });
           });
         } });
-        objet(sc, 786, 214, 66, 92, { nom:"Lecteur de badge", voir:grosPlanBadge, avec:{ badge:function(){ grosPlanBadge(); J.dire("Le lecteur est éteint : il faut d'abord remettre son électronique en place."); } } });
+        objet(sc, 554, 390, 42, 38, { nom:"Post-it", voir:function(){ J.zoom("Post-it collé sur le coffre", "<p style='font-size:20px'>Code du coffre :<br><b>l'année où les LED auront été remboursées par les économies d'électricité.</b></p>"); } });
+        objet(sc, 804, 222, 38, 72, { nom:"Lecteur de badge", voir:grosPlanBadge, avec:{ badge:function(){ grosPlanBadge(); J.dire("Le lecteur est éteint : il faut d'abord remettre son électronique en place."); } } });
       }
     },
 
@@ -660,52 +614,32 @@
         { fait:function(){ return J.f("fragR"); }, objectif:"Inspecter les parois du fourgon.",
           indices:["Quelqu'un a laissé une marque à la craie sur une paroi.", "Elle est sur la paroi de gauche, en hauteur."] }
       ],
+      image:"voiture4",
+      porte:{ x:802, y:150, w:146, h:358, feu:[968, 252] },
       dessiner:function(sc){
         var o = sc.c("objets");
-        // marque à la craie
-        o.appendChild(texte(160, 152, "▲ R", "craie-grande", "middle"));
-        o.appendChild(s("path", { d:"M110 170 q50 10 100 -4", stroke:"#e8e8e0", "stroke-width":2, fill:"none", opacity:.6 }));
-        // tas de valises
-        [[80, 330, 150, 80, "#6e4a2c"], [100, 270, 120, 62, "#2c4a7a"], [240, 340, 120, 70, "#5b3a3a"], [250, 296, 90, 46, "#3a5a48"]].forEach(function(v){
-          o.appendChild(s("rect", { x:v[0], y:v[1], width:v[2], height:v[3], rx:8, fill:v[4], stroke:"#111", "stroke-width":2 }));
-        });
-        // valise éventrée
-        o.appendChild(s("rect", { x:90, y:420, width:170, height:90, rx:8, fill:"#7a6224", stroke:"#3e2814", "stroke-width":3 }));
-        o.appendChild(s("path", { d:"M90 420 L70 380 H240 L260 420 Z", fill:"#5a4a1a" }));
-        o.appendChild(s("path", { d:"M110 440 q30 -20 60 0 t60 0", stroke:"#ccc", "stroke-width":8, fill:"none", opacity:.5 }));
+        o.appendChild(texte(124, 276, "▲ R", "craie-grande", "middle"));
         if(!J.a("sonde") && !J.f("sondePosee")){
-          o.appendChild(s("rect", { x:170, y:440, width:8, height:40, rx:4, fill:"#e6edf3" }));
-          o.appendChild(s("circle", { cx:174, cy:484, r:7, fill:"#ff6359" }));
+          o.appendChild(s("path", { d:"M290 486 q-30 20 -70 6", stroke:"#20252b", "stroke-width":3, fill:"none" }));
+          o.appendChild(s("rect", { x:286, y:446, width:7, height:38, rx:3, fill:"#e6edf3", stroke:"#59636f" }));
+          o.appendChild(s("circle", { cx:289.5, cy:487, r:6, fill:"#ff6359" }));
         }
-        // caisse de pièces
-        o.appendChild(s("rect", { x:400, y:350, width:130, height:80, fill:"#8a6a3a", stroke:"#4a3a1a", "stroke-width":3 }));
-        o.appendChild(s("path", { d:"M400 350 L530 430 M530 350 L400 430", stroke:"#4a3a1a", "stroke-width":3 }));
-        o.appendChild(texte(465, 344, "PIÈCES", "plaque-txt", "middle"));
-        // treuil : moteur, réducteur, tambour
-        var marche = J.f("porte4");
-        o.appendChild(s("rect", { x:580, y:250, width:120, height:80, rx:16, fill:"#5d6977", stroke:"#a8b4c2", "stroke-width":3 }));
-        o.appendChild(s("rect", { x:602, y:338, width:76, height:30, rx:3, fill:"#c9d2dc" }));
-        o.appendChild(s("rect", { x:700, y:270, width:60, height:40, fill:"#2a3442", stroke:"#93a1b3", "stroke-width":2 }));
-        o.appendChild(s("circle", { cx:800, cy:200, r:38, fill:"#3a4655", stroke:"#93a1b3", "stroke-width":3 }));
-        o.appendChild(s("rect", { x:770, y:250, width:66, height:28, rx:3, fill:"#c9d2dc" }));
-        o.appendChild(s("path", { d:"M760 290 L800 238", stroke:"#93a1b3", "stroke-width":6 }));
-        if(marche) o.appendChild(s("circle", { cx:800, cy:200, r:12, fill:"#45d98f" }));
+        if(J.f("porte4")) o.appendChild(s("circle", { cx:704, cy:404, r:8, fill:"#45d98f" }));
 
-        objet(sc, 100, 110, 130, 70, { nom:"Marque à la craie", voir:function(){
+        objet(sc, 72, 220, 104, 90, { nom:"Marque à la craie", voir:function(){
           if(J.f("fragR")) return J.dire("La marque à la craie : " + fragmentDessin("▲", "R") + ". Vous l'avez déjà notée.");
           J.set("fragR");
           J.dire("À la craie, sur la paroi : " + fragmentDessin("▲", "R") + ". Le même genre de marque que sur les papiers déchirés. Vous la notez avec les autres fragments.", "ok");
         } });
-        objet(sc, 66, 376, 200, 138, { nom:"Valise éventrée", voir:function(){
+        objet(sc, 90, 272, 272, 122, { nom:"Tas de valises", voir:function(){ J.dire("Des valises fermées, étiquetées « Vacances ». Rien à en tirer."); } });
+        objet(sc, 156, 396, 188, 136, { nom:"Valise éventrée", voir:function(){
           if(J.a("sonde") || J.f("sondePosee")) return J.dire("Des vêtements froissés. Plus rien d'utile.");
           J.prendre("sonde", "Au milieu des vêtements : une <b>sonde de température</b> neuve, avec son câble. Vous la prenez.");
         } });
-        objet(sc, 76, 264, 290, 112, { nom:"Tas de valises", voir:function(){ J.dire("Des valises fermées, étiquetées « Vacances ». Rien à en tirer."); } });
-        objet(sc, 596, 334, 88, 38, { nom:"Plaque du moteur", voir:function(){ J.zoom("Plaque du moteur du treuil", "<p class='mono'>MOTEUR ASYNCHRONE<br>────────────────<br>230 V · 0,55 kW<br>Vitesse : <b>1 500 tr/min</b></p>"); } });
-        objet(sc, 764, 244, 78, 40, { nom:"Plaque du tambour", voir:function(){ J.zoom("Plaque du tambour", "<p class='mono'>TAMBOUR D'ENROULEMENT DU RIDEAU<br>────────────────<br>Vitesse nominale : <b>600 tr/min</b><br>Toute autre vitesse déclenche la sécurité.<br><br>Réducteur : une roue dentée sur l'arbre du moteur,<br>une roue dentée sur l'arbre du tambour.</p>"); } });
-        objet(sc, 394, 330, 142, 106, { nom:"Caisse de pièces", voir:grosPlanTreuil });
-        objet(sc, 574, 244, 186, 88, { nom:"Treuil du rideau", voir:grosPlanTreuil });
-        objet(sc, 758, 156, 86, 86, { nom:"Tambour", voir:grosPlanTreuil });
+        objet(sc, 384, 348, 146, 126, { nom:"Caisse de pièces", voir:grosPlanTreuil });
+        objet(sc, 544, 350, 240, 104, { nom:"Treuil du rideau", voir:grosPlanTreuil });
+        objet(sc, 580, 396, 44, 32, { nom:"Plaque du moteur", voir:function(){ J.zoom("Plaque du moteur du treuil", "<p class='mono'>MOTEUR ASYNCHRONE<br>────────────────<br>230 V · 0,55 kW<br>Vitesse : <b>1 500 tr/min</b></p>"); } });
+        objet(sc, 690, 436, 84, 24, { nom:"Plaque du tambour", voir:function(){ J.zoom("Plaque du tambour", "<p class='mono'>TAMBOUR D'ENROULEMENT DU RIDEAU<br>────────────────<br>Vitesse nominale : <b>600 tr/min</b><br>Toute autre vitesse déclenche la sécurité.<br><br>Réducteur : une roue dentée sur l'arbre du moteur,<br>une roue dentée sur l'arbre du tambour.</p>"); } });
       }
     },
 
@@ -714,7 +648,6 @@
       titre:"Voiture 5 · couchettes",
       intro:"Un froid glacial. Les vitres sont couvertes de givre et la serrure de la porte vers la locomotive est prise dans la glace. Le chauffage est arrêté, et le thermostat a perdu sa sonde.",
       porteFermee:"La serrure est prise dans la glace : impossible de l'actionner tant qu'il fait aussi froid.",
-      fenetres:[70, 380],
       etapes:[
         { fait:function(){ return J.f("porte5"); }, objectif:"Remettre le chauffage en route.",
           indices:["Il manque l'élément qui mesure la température : il en traînait un dans les bagages de la voiture 4. Avec une hystérésis, le chauffage s'allume au seuil bas et s'éteint au seuil haut.",
@@ -722,40 +655,28 @@
         { fait:function(){ return J.f("fragI"); }, objectif:"Regarder ce que le dégel a révélé.",
           indices:["Le givre a fondu sur les vitres.", "Cliquez sur la vitre de droite."] }
       ],
+      image:"voiture5",
+      porte:{ x:902, y:12, w:98, h:528, feu:[952, 28] },
       dessiner:function(sc){
         var o = sc.c("objets"), chaud = J.f("porte5");
-        if(!chaud) [70, 380].forEach(function(x){
-          o.appendChild(s("rect", { x:x, y:28, width:210, height:112, rx:14, class:"givre" }));
-          for(var i = 0; i < 7; i++) o.appendChild(s("path", { d:"M" + (x + 15 + i * 30) + " 140 l12 -40 l8 22 l10 -50", stroke:"#ffffff", "stroke-width":1.5, fill:"none", opacity:.6 }));
-        });
-        else o.appendChild(texte(485, 98, "◆ I", "buee", "middle"));
-        // banquettes
-        [[90, 260], [470, 260]].forEach(function(b){
-          o.appendChild(s("rect", { x:b[0], y:b[1], width:290, height:40, rx:8, fill:"#3b4a5e" }));
-          o.appendChild(s("rect", { x:b[0], y:b[1] + 40, width:290, height:60, rx:4, fill:"#2b3644" }));
-          o.appendChild(s("rect", { x:b[0], y:b[1] + 100, width:290, height:40, fill:"#18202a" }));
-        });
-        papier(o, 150, 268, 80, 40, 7, 3);
-        o.appendChild(s("rect", { x:520, y:262, width:110, height:30, rx:8, fill:"#7a5a3a" }));
-        // thermostat
-        o.appendChild(s("rect", { x:750, y:200, width:80, height:110, rx:8, fill:"#e8eef5", stroke:"#8794a5", "stroke-width":3 }));
-        o.appendChild(s("rect", { x:762, y:214, width:56, height:30, rx:3, fill:"#0b1a10" }));
-        o.appendChild(texte(790, 236, chaud ? "20°" : "6°", "lcd-mini", "middle"));
-        o.appendChild(s("circle", { cx:790, cy:276, r:16, fill:"#c3ccd6", stroke:"#59636f", "stroke-width":2 }));
-        // glace sur la porte
-        if(!chaud){
-          o.appendChild(s("path", { d:"M860 110 L870 150 L880 112 L888 168 L898 112 L906 140 L916 112 L928 180 L940 112 L950 150 L960 112 L972 160 L986 110 Z", class:"glace" }));
-          o.appendChild(s("rect", { x:950, y:255, width:32, height:70, rx:10, class:"glace" }));
+        if(chaud){
+          // dégel : les vitres redeviennent transparentes
+          o.appendChild(s("rect", { x:6, y:44, width:194, height:392, rx:22, fill:"#0d1a2e", opacity:.72 }));
+          o.appendChild(s("rect", { x:554, y:186, width:170, height:146, rx:16, fill:"#0d1a2e", opacity:.82 }));
+          o.appendChild(texte(639, 276, "◆ I", "buee", "middle"));
         }
+        o.appendChild(s("rect", { x:495, y:213, width:22, height:13, rx:2, fill:"#0b1a10" }));
+        o.appendChild(s("text", { x:506, y:223.5, class:"lcd-mini", "text-anchor":"middle", style:"font-size:9.5px" }, chaud ? "20°" : "6°"));
 
-        objet(sc, 140, 258, 100, 60, { nom:"Note sur la banquette", voir:function(){ J.zoom("Note des voyageurs", "<p style='font-size:19px'>« Il fait 6 °C ici ! On voudrait <b>20 °C</b>, à <b>1 °C près</b>.<br>Et pas un chauffage qui claque toutes les trente secondes, merci. »</p><p>— les voyageurs de la voiture 5 (partis se réchauffer au bar)</p>"); } });
-        objet(sc, 510, 256, 130, 42, { nom:"Couvertures", voir:function(){ J.dire("Des couvertures pliées. Elles ne suffiront pas à dégeler la serrure."); } });
-        if(chaud) objet(sc, 380, 28, 210, 112, { nom:"Vitre désembuée", voir:function(){
+        objet(sc, 398, 444, 74, 48, { nom:"Note sur le siège", voir:function(){ J.zoom("Note des voyageurs", "<p style='font-size:19px'>« Il fait 6 °C ici ! On voudrait <b>20 °C</b>, à <b>1 °C près</b>.<br>Et pas un chauffage qui claque toutes les trente secondes, merci. »</p><p>— les voyageurs de la voiture 5 (partis se réchauffer au bar)</p>"); } });
+        objet(sc, 650, 395, 146, 110, { nom:"Couvertures", voir:function(){ J.dire("Une couverture abandonnée. Elle ne suffira pas à dégeler la serrure."); } });
+        objet(sc, 0, 40, 206, 400, { nom:chaud ? "Vitre de gauche" : "Vitre givrée", voir:function(){ J.dire(chaud ? "La vitre est dégagée. Dehors, la neige tombe sur la campagne." : "La vitre est couverte d'une épaisse couche de givre."); } });
+        if(chaud) objet(sc, 550, 182, 178, 154, { nom:"Vitre désembuée", voir:function(){
           if(!J.f("fragI")){ J.set("fragI"); return J.dire("Sur la vitre désembuée, quelqu'un a tracé du doigt : " + fragmentDessin("◆", "I") + ". Vous l'ajoutez à vos fragments.", "ok"); }
           J.dire("Sur la vitre : " + fragmentDessin("◆", "I") + ". Déjà noté.");
         } });
-        else [70, 380].forEach(function(x){ objet(sc, x, 28, 210, 112, { nom:"Vitre givrée", voir:function(){ J.dire("La vitre est couverte d'une épaisse couche de givre. On devine des traces dessous…"); } }); });
-        objet(sc, 744, 194, 92, 122, { nom:"Thermostat", voir:grosPlanThermostat, avec:{ sonde:function(){ grosPlanThermostat(); J.dire("Le thermostat est ouvert : prenez de nouveau la sonde en main et cliquez sur l'emplacement vide du schéma."); } } });
+        else objet(sc, 550, 182, 178, 154, { nom:"Vitre givrée du fond", voir:function(){ J.dire("La vitre est couverte d'une épaisse couche de givre. On devine des traces dessous…"); } });
+        objet(sc, 476, 194, 58, 68, { nom:"Thermostat", voir:grosPlanThermostat, avec:{ sonde:function(){ grosPlanThermostat(); J.dire("Le thermostat est ouvert : prenez de nouveau la sonde en main et cliquez sur l'emplacement vide du schéma."); } } });
       }
     },
 
@@ -763,53 +684,29 @@
     {
       titre:"Voiture 6 · cabine de conduite",
       intro:"La cabine de conduite est vide. Par le pare-brise, la voie défile dans la nuit. Au loin, les lumières de la gare de Vacances… et juste après, un signal rouge : la voie fermée. Le frein d'urgence est verrouillé par un code.",
-      cabine:true,
       etapes:[
         { fait:function(){ return J.f("frein"); }, objectif:"Déverrouiller et tirer le frein d'urgence.",
           indices:["Chaque voiture cachait un fragment de note : un symbole et une lettre. Le panneau du frein donne l'ordre des symboles. S'il vous en manque, retournez fouiller (valise, réfrigérateur, coffre, paroi du fourgon, vitre givrée).",
                    "Dans l'ordre ■ ▲ ● ◆ ★ : F, R, E, I, N. Le mot est FREIN."] }
       ],
+      image:"cabine",
       dessiner:function(sc){
-        var d = sc.c("decor"), o = sc.c("objets"), arrete = J.f("frein");
-        d.appendChild(s("rect", { x:0, y:0, width:1000, height:560, fill:"#151b24" }));
-        var id = nouvelId("pb");
-        d.appendChild(s("clipPath", { id:id }, s("path", { d:"M110 40 H890 L940 270 H60 Z" })));
-        var vue = s("g", { "clip-path":"url(#" + id + ")" });
-        vue.appendChild(s("rect", { x:0, y:0, width:1000, height:300, fill:"#08101c" }));
-        for(var k = 0; k < 50; k++) vue.appendChild(s("circle", { cx:(k * 173) % 1000, cy:(k * 41) % 150, r:(k % 3) * .5 + .6, class:"etoile" }));
-        vue.appendChild(s("path", { d:"M60 200 L300 170 L500 150 L700 168 L940 196 L940 270 H60 Z", fill:"#0c1522" }));
-        vue.appendChild(s("path", { d:"M380 270 L494 152 M620 270 L506 152", stroke:"#6b7a8d", "stroke-width":3 }));
-        for(var t = 0; t < 7; t++){ var yy = 156 + t * t * 2.6, ww = 8 + t * t * 3.2; vue.appendChild(s("line", { x1:500 - ww, x2:500 + ww, y1:yy, y2:yy, stroke:"#3a4655", "stroke-width":1 + t * .4 })); }
-        [[440, 146], [462, 148], [540, 147], [560, 149]].forEach(function(l){ vue.appendChild(s("circle", { cx:l[0], cy:l[1], r:2.5, fill:"#ffd27a" })); });
-        vue.appendChild(s("rect", { x:526, y:120, width:5, height:32, fill:"#3a4655" }));
-        vue.appendChild(s("circle", { cx:528.5, cy:122, r:5, class:"signal" }));
-        d.appendChild(vue);
-        d.appendChild(s("path", { d:"M110 40 H890 L940 270 H60 Z", fill:"none", stroke:"#2a3442", "stroke-width":14 }));
-        d.appendChild(s("line", { x1:500, y1:40, x2:500, y2:270, stroke:"#2a3442", "stroke-width":8 }));
-        // pupitre
-        d.appendChild(s("path", { d:"M0 300 H1000 V560 H0 Z", fill:"#262f3a" }));
-        d.appendChild(s("path", { d:"M0 300 H1000 L960 340 H40 Z", fill:"#323d4a" }));
-        // tachymètre
-        o.appendChild(s("circle", { cx:300, cy:430, r:70, fill:"#0b0e12", stroke:"#93a1b3", "stroke-width":4 }));
-        for(var a = 0; a <= 8; a++){ var an = Math.PI * (.75 + a * .1875); o.appendChild(s("line", { x1:300 + 56 * Math.cos(an), y1:430 + 56 * Math.sin(an), x2:300 + 66 * Math.cos(an), y2:430 + 66 * Math.sin(an), stroke:"#93a1b3", "stroke-width":2 })); }
+        var o = sc.c("objets"), arrete = J.f("frein");
+        if(!arrete) o.appendChild(s("circle", { cx:566, cy:212, r:5, class:"signal" }));
+        // tachymètre et radio
+        o.appendChild(s("circle", { cx:400, cy:381, r:27, fill:"#0b0e12", stroke:"#93a1b3", "stroke-width":2 }));
+        for(var a = 0; a <= 8; a++){ var an = Math.PI * (.75 + a * .1875); o.appendChild(s("line", { x1:400 + 20 * Math.cos(an), y1:381 + 20 * Math.sin(an), x2:400 + 25 * Math.cos(an), y2:381 + 25 * Math.sin(an), stroke:"#93a1b3", "stroke-width":1.5 })); }
         var vit = arrete ? 0 : 142, ang = Math.PI * (.75 + vit / 200 * 1.5);
-        o.appendChild(s("line", { x1:300, y1:430, x2:300 + 54 * Math.cos(ang), y2:430 + 54 * Math.sin(ang), stroke:"#ff5f56", "stroke-width":4 }));
-        o.appendChild(texte(300, 482, vit + " km/h", "txt-m", "middle"));
-        // radio
-        o.appendChild(s("rect", { x:110, y:380, width:110, height:90, rx:6, fill:"#1b2633", stroke:"#3a4757", "stroke-width":2 }));
-        o.appendChild(s("rect", { x:124, y:394, width:82, height:24, rx:3, fill:"#0b1a10" }));
-        o.appendChild(texte(165, 412, "CANAL 2", "lcd-mini", "middle"));
-        o.appendChild(s("circle", { cx:145, cy:444, r:10, fill:"#59636f" })); o.appendChild(s("circle", { cx:185, cy:444, r:10, fill:"#59636f" }));
-        // panneau du frein d'urgence
-        o.appendChild(s("rect", { x:560, y:370, width:300, height:150, rx:10, fill:"#3a1414", stroke:"#ff5f56", "stroke-width":3 }));
-        o.appendChild(texte(710, 400, "FREIN D'URGENCE", "txt txt-b", "middle"));
-        ORDRE_SYMBOLES.forEach(function(sy, i){ o.appendChild(texte(610 + i * 50, 438, sy, "txt-m", "middle")); o.appendChild(s("rect", { x:592 + i * 50, y:452, width:36, height:40, rx:4, fill:"#0b0e12", stroke:"#59636f" })); });
-        o.appendChild(s("rect", { x:880, y:360, width:40, height:150, rx:6, fill:"#59636f" }));
-        o.appendChild(s("rect", { x:886, y:arrete ? 440 : 330, width:28, height:60, rx:6, fill:"#ff5f56" }));
+        o.appendChild(s("line", { x1:400, y1:381, x2:400 + 20 * Math.cos(ang), y2:381 + 20 * Math.sin(ang), stroke:"#ff5f56", "stroke-width":2.5 }));
+        o.appendChild(s("text", { x:400, y:400, class:"lcd-mini", "text-anchor":"middle", style:"font-size:8px" }, String(vit)));
+        o.appendChild(s("text", { x:503, y:366, class:"lcd-mini", "text-anchor":"middle", style:"font-size:8px" }, "CANAL 2"));
 
-        objet(sc, 104, 374, 122, 102, { nom:"Radio de bord", voir:function(){ J.zoom("Radio de bord", "<p class='mono'>… ici le poste central… train 2026, répondez…<br>La voie 2 est fermée après la gare de Vacances.<br>Le freinage à distance ne répond pas.<br>Le frein d'urgence est verrouillé : le code est le mot<br>que le contrôleur a réparti dans les voitures…</p>"); } });
-        objet(sc, 224, 354, 152, 152, { nom:"Tachymètre", voir:function(){ J.dire(J.f("frein") ? "L'aiguille est retombée à zéro." : "142 km/h. La gare approche vite."); } });
-        objet(sc, 554, 364, 380, 162, { nom:"Panneau du frein d'urgence", voir:grosPlanFrein });
+        objet(sc, 360, 128, 282, 190, { nom:"Pare-brise", voir:function(){ J.dire(J.f("frein") ? "Le train est arrêté le long du quai." : "Au loin, les lumières de la gare de Vacances… et juste après, le signal rouge de la voie fermée."); } });
+        objet(sc, 290, 344, 50, 100, { nom:"Téléphone", voir:function(){ J.dire("Le téléphone de la cabine ne donne aucune tonalité."); } });
+        objet(sc, 450, 344, 110, 46, { nom:"Radio de bord", voir:function(){ J.zoom("Radio de bord", "<p class='mono'>… ici le poste central… train 2026, répondez…<br>La voie 2 est fermée après la gare de Vacances.<br>Le freinage à distance ne répond pas.<br>Le frein d'urgence est verrouillé : le code est le mot<br>que le contrôleur a réparti dans les voitures…</p>"); } });
+        objet(sc, 366, 346, 68, 70, { nom:"Tachymètre", voir:function(){ J.dire(J.f("frein") ? "L'aiguille est retombée à zéro." : "142 km/h. La gare approche vite."); } });
+        objet(sc, 572, 342, 74, 82, { nom:"Panneau du frein d'urgence", voir:grosPlanFrein });
+        objet(sc, 672, 388, 140, 104, { nom:"Levier du frein d'urgence", voir:grosPlanFrein });
       }
     }
   ];
@@ -1125,15 +1022,17 @@
      ====================================================================== */
   var NB = VOITURES.length;
   var PENALITE_INDICE = 120;      // secondes ajoutées au chrono par indice lu
+  var DELAI_INDICES = [180, 360];  // un indice n'est proposé qu'après 3 min (puis 6 min) passées sur l'étape
   var ERREURS_AVANT_BLOCAGE = 3, DUREE_BLOCAGE = 20;
   var stockage = window.EscapeStockage;
 
   /* État sauvegardé :
      voiture = voiture où l'on se trouve ; salle = nombre de portes ouvertes (NB à l'arrivée) ;
      validees = voitures dont la porte de sortie est ouverte ; f = drapeaux ; inv = inventaire ;
-     temps = secondes de jeu ; penalite = secondes ajoutées par les indices ; indices = indices lus par étape */
+     temps = secondes de jeu ; penalite = secondes ajoutées par les indices ; indices = indices lus par étape ;
+     debut = temps de jeu au moment où chaque étape est devenue l'étape en cours */
   var etat = nouvelEtat(false);
-  function nouvelEtat(commence){ return { version:3, nb:NB, commence:commence, voiture:0, salle:0, validees:[], f:{}, inv:[], temps:0, penalite:0, indices:{} }; }
+  function nouvelEtat(commence){ return { version:3, nb:NB, commence:commence, voiture:0, salle:0, validees:[], f:{}, inv:[], temps:0, penalite:0, indices:{}, debut:{} }; }
   function sauver(){ try{ stockage.sauver(etat); }catch(e){} }
 
   var el = {};
@@ -1257,61 +1156,37 @@
   function sceneVoiture(i){
     var v = VOITURES[i], sc = new Scene();
     sc.svg.setAttribute("aria-label", v.titre);
-    if(!v.cabine) decorVoiture(sc, i, v);
+    decorVoiture(sc, i, v);
     v.dessiner(sc);
-    if(v.cabine) porteArriere(sc, i);
     if(v.sombre) obscurite(sc);
     return sc.svg;
   }
 
-  // Décor commun : intérieur d'une voiture la nuit, porte arrière (gauche) et porte avant (droite)
+  // Décor commun : l'illustration de la voiture, la porte arrière (bord gauche) et la porte avant (v.porte)
   function decorVoiture(sc, i, v){
-    var d = sc.c("decor");
-    d.appendChild(s("rect", { x:0, y:0, width:1000, height:400, class:"mur" }));
-    d.appendChild(s("rect", { x:0, y:300, width:1000, height:100, class:"mur-bas" }));
-    d.appendChild(s("rect", { x:0, y:400, width:1000, height:160, class:"sol" }));
-    d.appendChild(s("rect", { x:0, y:398, width:1000, height:6, class:"plinthe" }));
-    (v.fenetres || []).forEach(function(x){
-      var id = nouvelId("vue");
-      d.appendChild(s("clipPath", { id:id }, s("rect", { x:x, y:28, width:210, height:112, rx:14 })));
-      var vue = s("g", { "clip-path":"url(#" + id + ")" });
-      vue.appendChild(s("rect", { x:x, y:28, width:210, height:112, fill:"#0a1422" }));
-      vue.appendChild(s("circle", { cx:x + 160, cy:58, r:11, fill:"#e8ecf2", opacity:.85 }));
-      var pays = s("g", { class:"paysage" });
-      for(var k = 0; k < 3; k++){
-        var ox = x + k * 400;
-        pays.appendChild(s("path", { class:"colline", d:"M" + ox + " 140 L" + ox + " 112 Q" + (ox + 70) + " 84 " + (ox + 140) + " 108 T" + (ox + 280) + " 100 T" + (ox + 400) + " 112 L" + (ox + 400) + " 140 Z" }));
-        [[30, 46], [120, 60], [210, 40], [300, 70], [360, 52]].forEach(function(e){ pays.appendChild(s("circle", { cx:ox + e[0], cy:e[1], r:1.6, class:"etoile" })); });
-        pays.appendChild(s("circle", { cx:ox + 250, cy:114, r:2.2, fill:"#ffd27a" }));
-      }
-      vue.appendChild(pays);
-      d.appendChild(vue);
-      d.appendChild(s("rect", { x:x, y:28, width:210, height:112, rx:14, class:"vitre", fill:"none" }));
-    });
-    if(!v.sombre) [180, 470, 760].forEach(function(x){
-      d.appendChild(s("ellipse", { cx:x, cy:6, rx:160, ry:70, fill:sc.halo }));
-      d.appendChild(s("rect", { x:x - 50, y:0, width:100, height:6, rx:3, class:"lumiere-plafond" }));
-    });
+    fond(sc, v.image);
     porteArriere(sc, i);
-    // porte avant
-    var ouverte = J.f("porte" + (i + 1)), anim = animPorte === i;
+    var p = v.porte;
+    if(!p) return;
+    var d = sc.c("decor"), ouverte = J.f("porte" + (i + 1)), anim = animPorte === i;
     animPorte = -1;
-    d.appendChild(s("rect", { x:860, y:110, width:126, height:360, rx:6, class:"porte-cadre" }));
-    var passage = s("rect", { x:868, y:118, width:110, height:344, class:"passage" + (ouverte && !anim ? " visible" : "") });
-    d.appendChild(passage);
-    var idp = nouvelId("cadre");
-    d.appendChild(s("clipPath", { id:idp }, s("rect", { x:864, y:112, width:118, height:354 })));
-    var battant = s("g", { class:"porte-battant" + (ouverte && !anim ? " ouverte" : "") },
-      s("rect", { x:866, y:116, width:114, height:348, rx:4 }),
-      s("rect", { x:895, y:150, width:56, height:90, rx:10, class:"hublot" }),
-      s("rect", { x:960, y:270, width:8, height:44, rx:3, fill:"#6b7a8d" }));
-    d.appendChild(s("g", { "clip-path":"url(#" + idp + ")" }, battant));
-    d.appendChild(s("circle", { cx:923, cy:94, r:9, class:"feu-porte" + (ouverte ? " vert" : "") }));
-    d.appendChild(texte(923, 498, i + 2 === NB ? "Locomotive" : "Voiture " + (i + 2), "txt-p", "middle"));
-    if(anim) requestAnimationFrame(function(){ requestAnimationFrame(function(){ battant.classList.add("ouverte"); passage.classList.add("visible"); }); });
-    var zone = s("g", { class:"hot porte-cliquable" }, s("rect", { x:860, y:110, width:126, height:360, rx:6, class:"zone-hot" }));
-    if(ouverte) zone.appendChild(s("path", { d:"M905 330 L945 345 L905 360 Z", class:"fleche-suite" }));
-    cliquable(zone, ouverte ? "Passer dans la " + (i + 2 === NB ? "locomotive" : "voiture " + (i + 2)) : "Porte vers la voiture suivante", function(){
+    var suivante = i + 2 === NB ? "locomotive" : "voiture " + (i + 2);
+    // porte ouverte : l'ouverture sombre, éclairée par la voiture suivante
+    var idg = nouvelId("ouverture");
+    sc.defs.appendChild(s("linearGradient", { id:idg, x1:"0", y1:"0", x2:"0", y2:"1" },
+      s("stop", { offset:"0", "stop-color":"#05080c" }), s("stop", { offset:".55", "stop-color":"#141821" }), s("stop", { offset:"1", "stop-color":"#2a2416" })));
+    var ouv = s("g", { class:"ouverture" + (ouverte && !anim ? " visible" : "") },
+      s("rect", { x:p.x, y:p.y, width:p.w, height:p.h, rx:5, fill:"url(#" + idg + ")", stroke:"#0a0d12", "stroke-width":3 }),
+      s("ellipse", { cx:p.x + p.w / 2, cy:p.y + p.h * .62, rx:p.w * .45, ry:p.h * .3, fill:sc.halo }));
+    d.appendChild(ouv);
+    if(anim) requestAnimationFrame(function(){ requestAnimationFrame(function(){ ouv.classList.add("visible"); }); });
+    d.appendChild(s("circle", { cx:p.feu[0], cy:p.feu[1], r:7, class:"feu-porte" + (ouverte ? " vert" : "") }));
+    var ex = p.x + p.w / 2, ey = p.y + p.h * .8;
+    d.appendChild(s("rect", { x:ex - 46, y:ey - 15, width:92, height:22, rx:11, class:"etiquette-porte" }));
+    d.appendChild(texte(ex, ey, i + 2 === NB ? "Locomotive" : "Voiture " + (i + 2), "txt-p", "middle"));
+    var zone = s("g", { class:"hot porte-cliquable" }, s("rect", { x:p.x, y:p.y, width:p.w, height:p.h, rx:6, class:"zone-hot" }));
+    if(ouverte) zone.appendChild(s("path", { d:"M" + (ex - 16) + " " + (ey - 70) + " l32 15 l-32 15 Z", class:"fleche-suite" }));
+    cliquable(zone, ouverte ? "Passer dans la " + suivante : "Porte vers la " + suivante, function(){
       if(enMain){ var it = enMain; lacher(); return J.dire(OBJETS[it].nom + " : cela ne donne rien sur cette porte."); }
       if(J.f("porte" + (i + 1))) entrer(i + 1); else J.dire(v.porteFermee);
     });
@@ -1320,10 +1195,10 @@
   function porteArriere(sc, i){
     if(i === 0) return;
     var g = s("g", { class:"hot porte-arriere" },
-      s("rect", { x:0, y:110, width:46, height:360, fill:"#0d1218", stroke:"#3a4757", "stroke-width":3 }),
-      s("path", { d:"M30 278 L14 290 L30 302", fill:"none", stroke:"#9fadbe", "stroke-width":3 }),
-      texte(23, 334, String(i), "txt-p", "middle"),
-      s("rect", { x:0, y:110, width:46, height:360, class:"zone-hot" }));
+      s("rect", { x:0, y:170, width:40, height:250, rx:0, class:"bande-retour" }),
+      s("path", { d:"M27 280 L12 292 L27 304", fill:"none", stroke:"#e7edf4", "stroke-width":3 }),
+      texte(20, 336, String(i), "txt-p", "middle"),
+      s("rect", { x:0, y:170, width:40, height:250, class:"zone-hot" }));
     cliquable(g, "Revenir dans la " + VOITURES[i - 1].titre.toLowerCase(), function(){ lacher(); entrer(i - 1); });
     sc.c("objets").appendChild(g);
   }
@@ -1361,6 +1236,7 @@
   function majObjectif(){
     if(!el.objectif) return;
     var e = etapeCourante(etat.voiture);
+    if(e && typeof etat.debut[e.cle] !== "number"){ etat.debut[e.cle] = etat.temps; sauver(); }
     el.objectif.innerHTML = e ? "<b>Objectif :</b> " + e.etape.objectif : (etat.voiture < NB - 1 ? "<b>Objectif :</b> passer dans la voiture suivante." : "");
   }
 
@@ -1478,10 +1354,24 @@
       contenu.appendChild(h("p", null, h("b", null, "Objectif : "), e.etape.objectif));
       for(var k = 0; k < n; k++) contenu.appendChild(h("div", { class:"indice" }, h("b", null, "Indice " + (k + 1) + " : "), e.etape.indices[k]));
       if(n < e.etape.indices.length){
-        contenu.appendChild(h("p", null, n ? "Toujours bloqués ?" : "Fouillez bien la scène avant de demander de l'aide."));
-        contenu.appendChild(h("button", { class:"btn btn-ambre", type:"button", onclick:function(){
+        var depart = typeof etat.debut[e.cle] === "number" ? etat.debut[e.cle] : etat.temps;
+        var attente = function(){ return DELAI_INDICES[n] - (etat.temps - depart); };
+        var info = h("p", null);
+        var lire = h("button", { class:"btn btn-ambre", type:"button", onclick:function(){
+          if(attente() > 0) return;
           etat.indices[e.cle] = n + 1; etat.penalite += PENALITE_INDICE; sauver(); majChrono(); ouvrirCarnet();
-        } }, "Lire l'indice " + (n + 1) + " (+2 min au chrono)"));
+        } }, "Lire l'indice " + (n + 1) + " (+2 min au chrono)");
+        var maj = function(){
+          var r = attente();
+          lire.disabled = r > 0;
+          info.textContent = r > 0
+            ? "Cherchez encore un peu : l'indice " + (n + 1) + " sera disponible dans " + formatTemps(r) + "."
+            : (n ? "Toujours bloqués ?" : "Fouillez bien la scène avant de demander de l'aide.");
+        };
+        maj();
+        contenu.appendChild(info);
+        contenu.appendChild(lire);
+        var minuterie = setInterval(function(){ if(!contenu.isConnected) return clearInterval(minuterie); maj(); }, 500);
       } else contenu.appendChild(h("p", null, "Vous avez lu tous les indices de cette étape."));
     }
     ouvrirFiche("Indices", "", true, contenu);
@@ -1491,30 +1381,17 @@
   function sceneQuai(){
     var sc = new Scene(), d = sc.c("decor");
     sc.svg.setAttribute("aria-label", "Le train de nuit à quai");
-    d.appendChild(s("rect", { x:0, y:0, width:1000, height:560, fill:"#0a1220" }));
-    for(var k = 0; k < 60; k++) d.appendChild(s("circle", { cx:(k * 137) % 1000, cy:(k * 53) % 260, r:(k % 3) * .6 + .6, class:"etoile" }));
-    d.appendChild(s("path", { d:"M0 330 L120 270 L260 310 L420 250 L600 300 L760 240 L1000 300 L1000 360 L0 360 Z", class:"colline" }));
-    d.appendChild(s("rect", { x:0, y:420, width:1000, height:140, fill:"#1b2129" }));
-    d.appendChild(s("rect", { x:0, y:412, width:1000, height:10, fill:"#e8d36a" }));
-    d.appendChild(s("rect", { x:0, y:395, width:1000, height:6, fill:"#4a5260" }));
-    for(var w = 0; w < 5; w++){
-      var x = 40 + w * 150;
-      d.appendChild(s("rect", { x:x, y:270, width:144, height:122, rx:6, fill:"#24324a", stroke:"#141c2a", "stroke-width":2 }));
-      [14, 58, 102].forEach(function(dx){ d.appendChild(s("rect", { x:x + dx, y:290, width:30, height:26, rx:3, fill:"#ffe6a8", opacity:w === 0 && dx === 14 ? .95 : .15 })); });
-      d.appendChild(texte(x + 72, 365, String(w + 1), "txt-m", "middle"));
-      d.appendChild(s("circle", { cx:x + 26, cy:394, r:9, fill:"#0d1015" })); d.appendChild(s("circle", { cx:x + 118, cy:394, r:9, fill:"#0d1015" }));
-    }
-    d.appendChild(s("path", { d:"M790 392 V290 Q790 262 830 260 H950 Q980 262 980 300 V392 Z", fill:"#7a2018", stroke:"#4a120d", "stroke-width":2 }));
-    d.appendChild(s("rect", { x:900, y:280, width:60, height:36, rx:4, fill:"#ffe6a8", opacity:.15 }));
-    d.appendChild(s("circle", { cx:975, cy:360, r:7, fill:"#ffe6a8" }));
-    d.appendChild(s("rect", { x:300, y:40, width:400, height:150, rx:6, fill:"#050607", stroke:"#2d3846", "stroke-width":3 }));
-    d.appendChild(texte(320, 72, "DÉPARTS", "txt-m txt-b"));
-    [["TRAIN", "DESTINATION", "VOIE"], ["N° 2026", "VACANCES", "2"]].forEach(function(l, i){
-      d.appendChild(texte(320, 106 + i * 34, l[0], "lcd-txt")); d.appendChild(texte(440, 106 + i * 34, l[1], "lcd-txt")); d.appendChild(texte(680, 106 + i * 34, l[2], "lcd-txt", "end"));
-    });
-    d.appendChild(texte(320, 176, "Train de nuit · 6 voitures · dernier départ", "txt-p"));
+    fond(sc, "quai");
+    panneauGare(d, "VACANCES", "Train de nuit n° 2026 · voie 2");
     return sc.svg;
   }
+  // Texte du panneau d'affichage du quai
+  function panneauGare(d, titre, sous){
+    d.appendChild(s("rect", { x:728, y:268, width:138, height:40, rx:2, fill:"#050607", opacity:.85 }));
+    d.appendChild(s("text", { x:797, y:288, class:"lcd-txt", "text-anchor":"middle", style:"font-size:15px" }, titre));
+    d.appendChild(s("text", { x:797, y:302, class:"lcd-txt", "text-anchor":"middle", style:"font-size:7.5px;font-weight:400" }, sous));
+  }
+
 
   function ecranAccueil(){
     enJeu = false; enMain = null;
@@ -1541,7 +1418,7 @@
       regle("Inventaire", "Les objets trouvés vont dans l'inventaire, sous la scène. Cliquez sur un objet pour le prendre en main, puis sur l'endroit où l'utiliser."),
       regle("Allers-retours", "Une fois ouvertes, les portes le restent : on peut revenir dans une voiture précédente (porte de gauche, ou plan du train en haut)."),
       regle("Signal rouge", "Trois erreurs d'affilée sur une énigme : 20 secondes de blocage."),
-      regle("Indices", "Deux indices par étape, mais chacun ajoute 2 minutes au chronomètre."),
+      regle("Indices", "Deux indices par étape, proposés après 3 puis 6 minutes de recherche. Chacun ajoute 2 minutes au chronomètre."),
       regle("Sauvegarde", memoire)));
     majPlan(); majChrono();
   }
@@ -1556,20 +1433,9 @@
     enJeu = false; enMain = null;
     etat.salle = NB; sauver();
     var sc = new Scene(), d = sc.c("decor");
-    sc.svg.setAttribute("aria-label", "Le train arrêté en gare de Vacances");
-    d.appendChild(s("rect", { x:0, y:0, width:1000, height:560, fill:"#101c30" }));
-    d.appendChild(s("path", { d:"M0 360 L160 200 L260 280 L420 150 L560 290 L700 190 L860 300 L1000 230 L1000 420 L0 420 Z", fill:"#2a3a52" }));
-    d.appendChild(s("path", { d:"M420 150 L380 190 L405 185 L420 200 L440 182 L460 192 Z M700 190 L672 218 L690 214 L702 224 L716 212 L728 218 Z", fill:"#e9f1fb" }));
-    for(var k = 0; k < 80; k++) d.appendChild(s("circle", { cx:(k * 97) % 1000, cy:(k * 61) % 420, r:(k % 3) + 1, fill:"#fff", opacity:.6 }));
-    d.appendChild(s("rect", { x:0, y:420, width:1000, height:140, fill:"#1b2129" }));
-    d.appendChild(s("rect", { x:0, y:412, width:1000, height:10, fill:"#e8d36a" }));
-    d.appendChild(s("rect", { x:310, y:60, width:380, height:96, rx:8, fill:"#0a3a6a", stroke:"#e9f1fb", "stroke-width":4 }));
-    d.appendChild(texte(500, 100, "GARE DE", "txt-m txt-b", "middle"));
-    d.appendChild(texte(500, 138, "VACANCES", "lcd-txt", "middle"));
-    for(var w = 0; w < 5; w++) d.appendChild(s("rect", { x:20 + w * 150, y:280, width:144, height:112, rx:6, fill:"#24324a" }));
-    d.appendChild(s("path", { d:"M770 392 V290 Q770 262 810 260 H930 Q960 262 960 300 V392 Z", fill:"#7a2018" }));
-    d.appendChild(s("rect", { x:972, y:300, width:10, height:92, fill:"#3a4655" }));
-    d.appendChild(s("circle", { cx:977, cy:300, r:8, fill:"#ff5f56" }));
+    sc.svg.setAttribute("aria-label", "Le train arrêté en gare de Vacances, sous la neige");
+    fond(sc, "arrivee");
+    panneauGare(d, "VACANCES", "Train n° 2026 · arrivé · terminus");
     var total = etat.temps + etat.penalite;
     var nbIndices = Object.keys(etat.indices).reduce(function(a, k){ return a + etat.indices[k]; }, 0);
     ecran(sc.svg, "Gare de Vacances",
@@ -1589,6 +1455,7 @@
       etat.temps = sauve.temps | 0;
       etat.penalite = sauve.penalite | 0;
       etat.indices = sauve.indices && typeof sauve.indices === "object" ? sauve.indices : {};
+      etat.debut = sauve.debut && typeof sauve.debut === "object" ? sauve.debut : {};
       etat.voiture = Math.max(0, Math.min(NB - 1, sauve.voiture | 0));
       if(!accessible(etat.voiture)) etat.voiture = 0;
     }

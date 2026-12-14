@@ -84,24 +84,13 @@ button{ font:inherit; }
 .blocage .decompte{ font-family:var(--mono); font-size:44px; color:var(--rouge); }
 
 /* ---------- Éléments dessinés (SVG) ---------- */
-.mur{ fill:#1e2833; }
-.mur-bas{ fill:#18202a; }
-.sol{ fill:#14181f; }
-.plinthe{ fill:#2a3442; }
-.vitre{ fill:none; stroke:#3a4757; stroke-width:6; }
-.paysage{ animation:defile 26s linear infinite; }
-@keyframes defile{ from{ transform:translateX(0); } to{ transform:translateX(-400px); } }
-.etoile{ fill:#cfe3ff; }
-.colline{ fill:#1a2c42; }
-.lumiere-plafond{ fill:#ffe6a8; opacity:.9; }
-.porte-cadre{ fill:#0d1218; stroke:#3a4757; stroke-width:4; }
-.porte-battant{ fill:#2a3645; stroke:#4a5868; stroke-width:2; transition:transform 1.2s cubic-bezier(.6,.05,.3,1); }
-.porte-battant.ouverte{ transform:translateX(118px); }
-.hublot{ fill:#0a1422; stroke:#4a5868; stroke-width:2; }
+.scene image{ image-rendering:auto; }
+.ouverture{ opacity:0; transition:opacity 1.3s ease-in .2s; }
+.ouverture.visible{ opacity:.94; }
+.etiquette-porte{ fill:rgba(6,8,11,.72); stroke:rgba(231,237,244,.25); }
+.bande-retour{ fill:rgba(6,8,11,.62); stroke:rgba(231,237,244,.22); stroke-width:1.5; }
 .feu-porte{ fill:var(--rouge); filter:drop-shadow(0 0 6px var(--rouge)); }
 .feu-porte.vert{ fill:var(--vert); filter:drop-shadow(0 0 8px var(--vert)); }
-.passage{ fill:#ffe9b3; opacity:0; transition:opacity 1s .5s; }
-.passage.visible{ opacity:.18; }
 .porte-cliquable{ cursor:pointer; }
 .fleche-suite{ fill:var(--vert); animation:pulse 1.2s ease-in-out infinite; }
 @keyframes pulse{ 50%{ opacity:.35; } }
@@ -198,7 +187,7 @@ button{ font:inherit; }
 .voile.bloque{ cursor:not-allowed; }
 
 /* ---------- Détails de décor ---------- */
-.chiffre-oreiller{ fill:#cfe3ff; font-family:Georgia, serif; font-size:24px; font-weight:700; font-style:italic; }
+.chiffre-oreiller{ fill:#1d3a66; font-family:Georgia, serif; font-size:30px; font-weight:700; font-style:italic; }
 .plaque-txt{ fill:#f7e9d0; font-family:var(--sans); font-size:10px; font-weight:700; letter-spacing:.08em; }
 .chiffre-plaque{ fill:#fff; font-family:var(--sans); font-size:32px; font-weight:800; }
 .chiffre-etiquette{ fill:#0b2e1a; font-family:var(--sans); font-size:18px; font-weight:800; }
@@ -208,8 +197,6 @@ button{ font:inherit; }
 .lcd-mini{ fill:#7dffb0; font-family:var(--mono); font-size:13px; font-weight:700; }
 .voyant{ fill:var(--rouge); filter:drop-shadow(0 0 5px var(--rouge)); }
 .voyant.vert{ fill:var(--vert); filter:drop-shadow(0 0 5px var(--vert)); }
-.givre{ fill:rgba(214,232,248,.82); }
-.glace{ fill:rgba(200,228,255,.75); stroke:#eaf5ff; stroke-width:1.5; }
 .signal{ fill:var(--rouge); filter:drop-shadow(0 0 6px var(--rouge)); animation:pulse 1.4s ease-in-out infinite; }
 .obscurite{ fill:#020305; opacity:.97; pointer-events:none; }
 .cadran{ fill:#f4f1e8; stroke:#2a2a2a; stroke-width:2; }
