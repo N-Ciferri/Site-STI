@@ -254,7 +254,7 @@
     return function(g){
       g.appendChild(s("rect", { x:-w / 2, y:-23, width:w, height:46, rx:7, class:"fond" }));
       if(icone){ var ic = icone(); deplacer(ic, -w / 2 + (taille ? 18 : 24), 0); g.appendChild(ic); }
-      var tx = texte(icone ? (taille ? 12 : 16) : 0, 5, label, "piece-txt", "middle");
+      var tx = texte(icone ? (taille ? 18 : 16) : 0, 5, label, "piece-txt", "middle");
       if(taille) tx.style.fontSize = taille + "px";
       g.appendChild(tx);
     };
@@ -538,6 +538,20 @@
   }
   function tirerPartie(){ return Math.floor(Math.random() * NB_PARTIES); }
   function frag(sym){ return fragmentDessin(sym, pt().lettre[sym]); }
+
+  // Icônes illustrées (src/img/ico-*.webp) à la place des petits dessins, quand elles existent
+  function icoImage(nom, x, taille){
+    var src = (window.EscapeImages || {})["ico-" + nom];
+    return src ? s("image", { href:src, x:x, y:x, width:taille, height:taille, preserveAspectRatio:"xMidYMid meet" }) : null;
+  }
+  Object.keys(OBJETS).forEach(function(id){
+    var dessin = OBJETS[id].icone;
+    OBJETS[id].icone = function(){ return icoImage(id, 0, 40) || dessin(); };
+  });
+  Object.keys(ICONES).forEach(function(id){
+    var dessin = ICONES[id];
+    ICONES[id] = function(){ return icoImage(id, -16, 32) || dessin(); };
+  });
 
   // SOLUTION (énigme finale) : un fragment par voiture ; l'ordre des symboles est affiché dans la cabine.
   var FRAGMENTS = [
@@ -1655,7 +1669,7 @@
     ids.forEach(function(id){
       var ob = OBJETS[id];
       var nom = id === "fragments" ? ob.nom + " (" + nbFragments() + "/5)" : ob.nom;
-      var ic = s("svg", { viewBox:"0 0 40 40", width:30, height:30, "aria-hidden":"true" }, ob.icone());
+      var ic = s("svg", { viewBox:"0 0 40 40", width:34, height:34, "aria-hidden":"true" }, ob.icone());
       var b = h("button", { class:"objet" + (enMain === id ? " sel" : ""), type:"button", "aria-pressed":String(enMain === id), "data-objet":id }, ic, h("span", null, nom));
       b.addEventListener("click", function(){
         if(enMain === id){ lacher(); return; }
