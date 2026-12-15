@@ -165,17 +165,22 @@
     g.addEventListener("pointerdown", function(ev){
       if(self.fige || ev.button > 0) return;
       ev.preventDefault();
+      // la pièce passe au premier plan AVANT la capture du pointeur :
+      // déplacer l'élément dans le document pendant le glisser ferait perdre la capture (pièce « collée »)
+      if(g.nextSibling) self.sc.c("pieces").appendChild(g);
       var pt = self.sc.point(ev);
-      drag = { dx:pt.x - p.x, dy:pt.y - p.y, x0:pt.x, y0:pt.y, bouge:false };
-      g.setPointerCapture(ev.pointerId);
+      drag = { dx:pt.x - p.x, dy:pt.y - p.y, cx:ev.clientX, cy:ev.clientY, bouge:false };
+      try{ g.setPointerCapture(ev.pointerId); }catch(e){}
     });
     g.addEventListener("pointermove", function(ev){
       if(!drag) return;
+      // seuil en pixels d'écran : un clic un peu tremblé (pavé tactile) reste un clic
+      if(!drag.bouge && Math.abs(ev.clientX - drag.cx) + Math.abs(ev.clientY - drag.cy) < 10) return;
       var pt = self.sc.point(ev);
-      if(!drag.bouge && Math.abs(pt.x - drag.x0) + Math.abs(pt.y - drag.y0) < 6) return;
-      if(!drag.bouge){ drag.bouge = true; g.classList.add("glisse"); g.classList.remove("anim"); self.sc.c("pieces").appendChild(g); }
+      if(!drag.bouge){ drag.bouge = true; g.classList.add("glisse"); g.classList.remove("anim"); }
       p.x = pt.x - drag.dx; p.y = pt.y - drag.dy; deplacer(g, p.x, p.y);
-      self.zones.forEach(function(z){ z.el.classList.toggle("vise", self.dans(z, pt)); });
+      var c = self.cible(pt, p);
+      self.zones.forEach(function(z){ z.el.classList.toggle("vise", z === c); });
     });
     function fin(ev){
       if(!drag) return;
@@ -183,15 +188,26 @@
       g.classList.remove("glisse");
       self.zones.forEach(function(z){ z.el.classList.remove("vise"); });
       if(!d.bouge){ self.clicPiece(p); return; }
-      var pt = self.sc.point(ev);
-      var cible = self.zones.filter(function(z){ return self.dans(z, pt); })[0];
+      var cible = self.cible(self.sc.point(ev), p);
       if(cible) self.placer(p, cible); else self.retour(p);
     }
     g.addEventListener("pointerup", fin);
     g.addEventListener("pointercancel", fin);
+    g.addEventListener("lostpointercapture", fin);
     return p;
   };
-  Plateau.prototype.dans = function(z, pt){ return pt.x >= z.x && pt.x <= z.x + z.w && pt.y >= z.y && pt.y <= z.y + z.h; };
+  Plateau.prototype.dans = function(z, pt, marge){ marge = marge || 0; return pt.x >= z.x - marge && pt.x <= z.x + z.w + marge && pt.y >= z.y - marge && pt.y <= z.y + z.h + marge; };
+  // emplacement visé : celui sous le pointeur, sinon celui sous le centre de la pièce (avec une marge), le plus proche
+  Plateau.prototype.cible = function(pt, p){
+    var self = this, sous = this.zones.filter(function(z){ return self.dans(z, pt); });
+    if(sous.length) return sous[0];
+    var proches = this.zones.filter(function(z){ return self.dans(z, p, 24); });
+    proches.sort(function(a, b){
+      function d(z){ var dx = z.x + z.w / 2 - p.x, dy = z.y + z.h / 2 - p.y; return dx * dx + dy * dy; }
+      return d(a) - d(b);
+    });
+    return proches[0] || null;
+  };
   // clic sur une pièce : si une autre pièce est en main et que celle-ci est posée, on l'échange
   Plateau.prototype.clicPiece = function(p){
     if(this.fige) return;
@@ -368,6 +384,22 @@
     });
     parent.appendChild(g);
     maj();
+  }
+
+  // Champ où l'élève écrit le résultat de son calcul (accepte la virgule, le point et les fractions « 2/5 »)
+  function saisie(parent, x, y, w, nom){
+    var fo = s("foreignObject", { x:x, y:y, width:w, height:38 });
+    var input = document.createElement("input");
+    input.type = "text"; input.className = "saisie-num"; input.setAttribute("inputmode", "decimal");
+    input.setAttribute("autocomplete", "off"); input.setAttribute("aria-label", nom); input.placeholder = "?";
+    fo.appendChild(input);
+    parent.appendChild(fo);
+    return { el:input, valeur:function(){
+      var v = input.value.replace(/\s/g, "").replace(",", ".");
+      var f = v.split("/");
+      if(f.length === 2) return parseFloat(f[0]) / parseFloat(f[1]);
+      return v === "" ? NaN : Number(v);
+    } };
   }
 
   // Bouton dessiné dans la scène (action de jeu)
@@ -683,7 +715,7 @@
                    "Petite valise rose : 8. Valise à roulettes bleue : 3. Grosse valise marron : 5. Du plus petit au plus grand : 8-3-5."] },
         { fait:function(){ return J.f("porte4"); }, objectif:"Faire fonctionner le treuil du rideau.",
           indices:["Les plaques du moteur et du tambour donnent les vitesses. Pour un engrenage : N sortie = N entrée × (Z menant ÷ Z mené).",
-                   "Il faut 600 = 1 500 × Z menant ÷ Z mené, donc Z menant ÷ Z mené = 2 ÷ 5. Par exemple : roue de 20 dents sur le moteur, roue de 50 dents sur le tambour."] },
+                   "Il faut 600 = 1 500 × Z menant ÷ Z mené, donc r = 600 ÷ 1 500 = 0,4 (à noter dans le champ du réducteur) et Z menant ÷ Z mené = 2 ÷ 5. Par exemple : roue de 20 dents sur le moteur, roue de 50 dents sur le tambour."] },
         { fait:function(){ return J.a("sonde") || J.f("sondePosee"); }, objectif:"Fouiller les bagages.",
           indices:["Une des valises est éventrée : regardez de près.", "La valise ouverte, en bas à gauche, contient une sonde de température : elle servira plus loin."] },
         { fait:function(){ return J.f("fragR"); }, objectif:"Inspecter les parois du fourgon.",
@@ -971,8 +1003,7 @@
         var cap = pl.valeur(zc), act = pl.valeur(za);
         // SOLUTION : lecteur RFID -> microcontrôleur -> électroaimant
         if(!cap || !act) return J.essai(false, "La carte n'est pas complète : il manque un capteur ou un actionneur.", true);
-        if(cap !== "rfid") return J.essai(false, "Rien ne se passe : ce capteur ne peut pas lire un badge.");
-        if(act !== "aimant") return J.essai(false, "Bip ! Le badge est reconnu… mais la ventouse magnétique ne relâche pas la porte.");
+        if(cap !== "rfid" || act !== "aimant") return J.essai(false, "La porte reste fermée : cette chaîne d'information ne permet pas d'ouvrir la porte avec un badge.");
         pl.fige = true;
         J.reussir(3, "Bip ! Badge reconnu : l'électroaimant relâche la porte du fourgon.");
       }
@@ -989,6 +1020,8 @@
       fond(gp, "gp-treuil");
       pastille(o, 185, 182, 110, "Moteur");
       pastille(o, 755, 172, 110, "Tambour");
+      pastille(o, 408, 92, 330, "Rapport calculé :  r = N tambour ÷ N moteur");
+      var champR = saisie(o, 584, 73, 100, "Rapport de réduction calculé");
       pastille(o, 375, 158, 200, "arbre du moteur (menant)");
       pastille(o, 605, 158, 200, "arbre du tambour (mené)");
       var pl = new Plateau(gp);
@@ -1010,12 +1043,15 @@
       bouton(o, 380, 18, 240, 44, "Démarrer le treuil", function(){
         var za = pl.valeur(zA), zb = pl.valeur(zB);
         if(!za || !zb) return J.essai(false, "Il faut une roue dentée sur chaque arbre.", true);
+        var r = champR.valeur();
+        if(isNaN(r)) return J.essai(false, "Notez d'abord le rapport de réduction que vous avez calculé.", true);
+        if(Math.abs(r - .4) > .005) return J.essai(false, "Le rapport de réduction noté est faux : comparez la vitesse demandée au tambour et celle du moteur.");
         var n = Math.round(1500 * za / zb);
         roues.forEach(function(r){ if(r.p.zone) r.t.classList.add("marche"); });
         // SOLUTION : Z menant / Z mené = 600 / 1500 = 2/5 (20 et 50, ou 30 et 75)
         if(n !== 600){
           setTimeout(function(){ roues.forEach(function(r){ r.t.classList.remove("marche"); }); }, 1300);
-          return J.essai(false, "Le tambour tourne à " + n + " tr/min : la sécurité coupe le moteur.");
+          return J.essai(false, "Le tambour ne tourne pas à sa vitesse nominale : la sécurité coupe le moteur. Ces roues ne donnent pas le rapport que vous avez calculé.");
         }
         pl.fige = true;
         J.reussir(4, "Le tambour tourne à 600 tr/min : le rideau métallique se relève.");
@@ -1056,7 +1092,7 @@
       // courbe de simulation, en bas de l'écran
       o.appendChild(s("line", { x1:245, x2:705, y1:316, y2:316, stroke:"#3a4757" }));
       function yT(t){ return 324 + (26 - t) / 22 * 88; }
-      [[6, "6 °C", 4], [19, "19 °C", 11], [21, "21 °C", -2]].forEach(function(l){
+      [[6, "6 °C", 4], [15, "15 °C", 4], [25, "25 °C", 4]].forEach(function(l){
         o.appendChild(s("line", { x1:290, x2:702, y1:yT(l[0]), y2:yT(l[0]), stroke:"#5a6676", "stroke-dasharray":"5 5" }));
         o.appendChild(texte(248, yT(l[0]) + l[2], l[1], "txt-p"));
       });
@@ -1089,7 +1125,7 @@
           if(mode !== "fermée") return J.essai(false, "En boucle ouverte, le thermostat ignore la mesure de la sonde : la température monte sans fin.");
           if(b >= hh) return J.essai(false, "Réglage impossible : le seuil bas doit être plus petit que le seuil haut.");
           if(hh - b < 1) return J.essai(false, "Le relais claque sans arrêt (" + bascules + " commutations) : les voyageurs avaient prévenu…");
-          if(b !== 19 || hh !== 21) return J.essai(false, "La température oscille entre " + format1(mini) + " et " + format1(maxi) + " °C : ce n'est pas ce que demandent les voyageurs.");
+          if(b !== 19 || hh !== 21) return J.essai(false, "La température n'est pas maintenue à 20 °C à 1 °C près : ce n'est pas ce que demandent les voyageurs.");
           J.essai(true);
           J.set("degel");
           J.dire("La température se stabilise entre 19 et 21 °C. Le givre fond, la serrure de la porte se libère !", "ok");
@@ -1122,6 +1158,9 @@
       o.appendChild(s("line", { x1:392, y1:440, x2:603, y2:440, stroke:"#cfd8e3", "stroke-width":1.5, "marker-start":gp.fleche, "marker-end":gp.fleche }));
       o.appendChild(s("rect", { x:452, y:429, width:96, height:22, rx:11, fill:"rgba(6,8,11,.8)" }));
       o.appendChild(texte(500, 445, "L = 1,20 m", "txt-p", "middle"));
+      pastille(o, 165, 34, 310, "Contrainte σ calculée pour la planche posée :");
+      var champS = saisie(o, 60, 54, 130, "Contrainte calculée en MPa");
+      pastille(o, 232, 73, 60, "MPa");
       var pl = new Plateau(gp);
       var z = pl.zone(362, 322, 268, 40, "planche entre les deux appuis");
       // SOLUTION : M = 300 000 N·mm ; seule la planche 200 × 35 donne σ ≤ 10 MPa (7,3 MPa)
@@ -1137,7 +1176,10 @@
         var p = pl.valeur(z);
         if(!p) return J.essai(false, "Il faut d'abord poser une planche sur les deux appuis.", true);
         var sigma = 1000 * 1200 / 4 / (p[0] * p[1] * p[1] / 6);
-        if(sigma > 10) return J.essai(false, "Au premier pas, la planche " + p[0] + " × " + p[1] + " plie et craque : σ ≈ " + format1(sigma) + " MPa, plus que les 10 MPa admissibles. Vous reculez juste à temps.");
+        var note = champS.valeur();
+        if(isNaN(note)) return J.essai(false, "Avant de marcher dessus, notez la contrainte σ que vous avez calculée pour cette planche.", true);
+        if(Math.abs(note - sigma) > .3) return J.essai(false, "Ce calcul de σ ne correspond pas à la planche posée : reprenez M = F × L ÷ 4 puis I/v = b × h² ÷ 6, en N et en mm.");
+        if(sigma > 10) return J.essai(false, "Votre calcul est juste, mais σ dépasse les 10 MPa admissibles : au premier pas, la planche " + p[0] + " × " + p[1] + " plie et craque. Vous reculez juste à temps.");
         pl.fige = true;
         J.reussir(5, "σ ≈ " + format1(sigma) + " MPa ≤ 10 MPa : la planche " + p[0] + " × " + p[1] + " tient bon. La passerelle vers la locomotive est praticable.");
       });
@@ -1160,8 +1202,14 @@
       // SOLUTION : I = 3200 / 230 ≈ 13,9 A ; 13,9 A ≤ calibre ≤ 16 A → 16 A
       var calibres = ["6 A", "10 A", "16 A", "20 A", "32 A"];
       var r = roue(o, 640, 192, { valeurs:calibres, largeur:90, nom:"calibre du disjoncteur" });
-      bouton(o, 565, 368, 260, 48, "Enclencher le disjoncteur", function(){
+      pastille(o, 610, 366, 150, "Courant I calculé :");
+      var champI = saisie(o, 694, 347, 96, "Courant absorbé calculé en ampères");
+      pastille(o, 812, 366, 34, "A");
+      bouton(o, 565, 398, 260, 44, "Enclencher le disjoncteur", function(){
         var c = parseInt(r.valeur(), 10);
+        var i = champI.valeur();
+        if(isNaN(i)) return J.essai(false, "Notez d'abord le courant absorbé par le compresseur, que vous avez calculé.", true);
+        if(Math.abs(i - 3200 / 230) > .15) return J.essai(false, "Le courant noté est faux : reprenez la relation entre puissance, tension et courant.");
         if(c < 14) return J.essai(false, "Le compresseur démarre… et le disjoncteur déclenche aussitôt : le calibre de " + c + " A est trop faible pour le courant consommé.");
         if(c > 16) return J.essai(false, "Le compresseur tourne, mais un disjoncteur de " + c + " A laisserait passer plus que ce que supporte le câble : en cas de surcharge, il chaufferait sans être protégé. Refusé par l'automate de sécurité.");
         J.essai(true);
