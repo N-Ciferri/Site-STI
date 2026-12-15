@@ -31,9 +31,17 @@ Les deux versions sont construites à partir des **mêmes sources** (dossier `sr
 ### Ce que permet chaque version pour reprendre une partie
 
 - **Page autonome :** si l'élève recharge la page ou la rouvre plus tard **sur le même ordinateur et le même navigateur**, il reprend là où il s'était arrêté, avec son inventaire.
-  En revanche, **changer de poste ne permet pas de reprendre** (ni changer de navigateur, ni la navigation privée, ni un poste réinitialisé) : la sauvegarde reste dans le navigateur de l'ordinateur utilisé.
-- **SCORM dans ELEA :** la progression est enregistrée **par Moodle, dans le compte de l'élève**. L'élève peut reprendre **sur n'importe quel poste**, à condition de **se reconnecter à ELEA avec son propre compte** et de rouvrir l'activité.
-  C'est la seule façon de reprendre d'un poste à l'autre.
+  Changer de poste (ou de navigateur, navigation privée, poste réinitialisé) ne reprend pas tout seul : il faut passer par le **code de sauvegarde** ci-dessous.
+- **SCORM dans ELEA :** la progression est enregistrée **par Moodle, dans le compte de l'élève**. L'élève peut reprendre **sur n'importe quel poste**, à condition de **se reconnecter à ELEA avec son propre compte** et de rouvrir l'activité. La reprise est exacte, à l'énigme près.
+
+### Code de sauvegarde (dans les deux versions)
+
+Pendant le jeu, le bouton **« Sauvegarder »** (en haut) affiche un code de 8 caractères (par exemple `LB4N-RZJ7`) et propose de **télécharger un petit fichier texte** `le-dernier-train-sauvegarde.txt` qui le contient.
+Sur n'importe quel poste, l'écran d'accueil propose **« Charger une sauvegarde »** : on choisit le fichier, ou on tape le code.
+
+- Le code ramène **au début de la voiture la plus avancée atteinte**, avec **tout ce qui s'obtient dans les voitures précédentes** (objets, fragments de note, portes ouvertes). Les énigmes déjà faites dans cette voiture-là sont à refaire.
+- Il contient aussi le **temps de jeu** (à la minute) et le **nombre d'indices lus** : recharger un code ne remet pas le chronomètre à zéro.
+- Le code est brouillé et vérifié : un code modifié ou mal recopié est refusé. Deux sauvegardes au même endroit donnent des codes différents.
 
 ## 1. Mettre en ligne et partager la page autonome
 

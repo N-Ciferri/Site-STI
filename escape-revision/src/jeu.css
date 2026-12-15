@@ -216,4 +216,15 @@ button{ font:inherit; }
   .dialogue-actions{ flex-direction:row; flex-wrap:wrap; }
   .objet span{ font-size:12px; }
   .gp-titre{ display:none; }
+  .hud-infos{ flex-wrap:wrap; gap:6px; }
+  .btn-hud{ padding:5px 8px; font-size:13px; }
 }
+
+/* ---------- Sauvegarde par code ---------- */
+.code-sauvegarde{ font-family:var(--mono); font-size:34px; font-weight:700; letter-spacing:.14em; color:var(--ambre); text-align:center; background:#0b0e12; border:1px dashed var(--ambre); border-radius:8px; padding:10px; margin:6px 0 12px; user-select:all; }
+.fiche .petit{ font-size:13px; color:var(--doux); }
+.fiche .petit.ko{ color:#ff8a80; }
+.ligne-code{ display:flex; gap:8px; flex-wrap:wrap; }
+.champ-code{ flex:1 1 180px; min-width:0; font-family:var(--mono); font-size:22px; letter-spacing:.12em; text-transform:uppercase; padding:8px 10px; border-radius:7px; border:1px solid var(--doux); background:#0b0e12; color:var(--texte); }
+.champ-code:focus{ outline:2px solid var(--ambre); }
+.choix-fichier input{ max-width:100%; color:var(--texte); }

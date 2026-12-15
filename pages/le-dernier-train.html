@@ -225,7 +225,18 @@ button{ font:inherit; }
   .dialogue-actions{ flex-direction:row; flex-wrap:wrap; }
   .objet span{ font-size:12px; }
   .gp-titre{ display:none; }
+  .hud-infos{ flex-wrap:wrap; gap:6px; }
+  .btn-hud{ padding:5px 8px; font-size:13px; }
 }
+
+/* ---------- Sauvegarde par code ---------- */
+.code-sauvegarde{ font-family:var(--mono); font-size:34px; font-weight:700; letter-spacing:.14em; color:var(--ambre); text-align:center; background:#0b0e12; border:1px dashed var(--ambre); border-radius:8px; padding:10px; margin:6px 0 12px; user-select:all; }
+.fiche .petit{ font-size:13px; color:var(--doux); }
+.fiche .petit.ko{ color:#ff8a80; }
+.ligne-code{ display:flex; gap:8px; flex-wrap:wrap; }
+.champ-code{ flex:1 1 180px; min-width:0; font-family:var(--mono); font-size:22px; letter-spacing:.12em; text-transform:uppercase; padding:8px 10px; border-radius:7px; border:1px solid var(--doux); background:#0b0e12; color:var(--texte); }
+.champ-code:focus{ outline:2px solid var(--ambre); }
+.choix-fichier input{ max-width:100%; color:var(--texte); }
 </style>
 </head>
 <body>
@@ -1522,8 +1533,9 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     el.chrono = h("span", { class:"chrono", title:"Temps de jeu, indices compris" }, "00:00");
     el.reperer = h("button", { class:"btn-hud", type:"button", onclick:reperer, title:"Montrer un instant les zones cliquables" }, "Repérer");
     el.carnet = h("button", { class:"btn-hud", type:"button", onclick:ouvrirCarnet }, "Indices");
+    el.sauve = h("button", { class:"btn-hud", type:"button", onclick:ouvrirSauvegarde, title:"Obtenir un code (et un fichier) pour reprendre plus tard, sur n'importe quel poste" }, "Sauvegarder");
     document.body.appendChild(h("header", { class:"hud" }, h("div", { class:"hud-int" },
-      h("span", { class:"hud-titre" }, "Le dernier train"), el.plan, h("div", { class:"hud-infos" }, el.chrono, el.reperer, el.carnet))));
+      h("span", { class:"hud-titre" }, "Le dernier train"), el.plan, h("div", { class:"hud-infos" }, el.chrono, el.reperer, el.carnet, el.sauve))));
     el.jeu = h("main", { class:"jeu" });
     document.body.appendChild(el.jeu);
   }
@@ -1538,7 +1550,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       (function(k){ b.addEventListener("click", function(){ if(k !== etat.voiture) entrer(k); }); })(i);
       el.plan.appendChild(b);
     }
-    el.carnet.disabled = el.reperer.disabled = !enJeu;
+    el.carnet.disabled = el.reperer.disabled = el.sauve.disabled = !enJeu;
   }
   function formatTemps(sec){ sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), ss = sec % 60; return (m < 10 ? "0" : "") + m + ":" + (ss < 10 ? "0" : "") + ss; }
   function majChrono(){ el.chrono.textContent = formatTemps(etat.temps + etat.penalite); }
@@ -1827,12 +1839,14 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     } else {
       boutons.push(h("button", { class:"btn btn-ambre", type:"button", onclick:function(){ etat = nouvelEtat(true); sauver(); entrer(0); } }, "Monter à bord"));
     }
+    boutons.push(h("button", { class:"btn", type:"button", onclick:ouvrirChargement }, "Charger une sauvegarde"));
     ecran(sceneQuai(), "Train de nuit n° 2026",
       "Dernier train avant les vacances. Vous vous êtes endormis dans la voiture 1… À votre réveil, le personnel a disparu, les portes entre les voitures sont verrouillées et le train fonce vers une voie fermée. <b>Rejoignez la cabine de conduite et arrêtez le train.</b>",
       false, boutons);
     var memoire = stockage.mode === "scorm"
       ? "La progression est enregistrée dans ELEA : vous pourrez reprendre plus tard, même depuis un autre ordinateur."
       : "La progression est enregistrée dans ce navigateur, sur cet ordinateur : en rechargeant la page, vous reprenez où vous en étiez.";
+    memoire += " Pour changer de poste : bouton « Sauvegarder » pendant le jeu (un code et un fichier), puis « Charger une sauvegarde » ici.";
     el.jeu.appendChild(h("div", { class:"panneau-regles" },
       regle("Fouiller", "Survolez le décor : ce qui s'encadre peut être examiné. Le bouton « Repérer » montre un instant toutes les zones cliquables."),
       regle("Inventaire", "Les objets trouvés vont dans l'inventaire, sous la scène. Cliquez sur un objet pour le prendre en main, puis sur l'endroit où l'utiliser."),
@@ -1842,6 +1856,126 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       regle("Sauvegarde", memoire)));
     majPlan(); majChrono();
   }
+  /* ---------- Code de sauvegarde (changement de poste) ----------
+     Le code ramène au DÉBUT de la voiture la plus avancée atteinte, avec tout ce qui
+     s'obtient dans les voitures précédentes (objets, fragments, portes ouvertes).
+     Il contient aussi le temps de jeu (en minutes) et le nombre d'indices lus.
+     8 caractères : sel aléatoire (11 bits) + données brouillées (21 bits) + contrôle (8 bits). */
+  var ALPHABET_CODE = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  var VERSION_CODE = 1;
+  function melange(x){
+    x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d);
+    x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
+    return (x ^ (x >>> 15)) >>> 0;
+  }
+  function nbIndicesLus(){ return Object.keys(etat.indices).reduce(function(a, k){ return a + (etat.indices[k] | 0); }, 0); }
+  function fabriquerCode(voiture, minutes, indices){
+    var donnees = VERSION_CODE | (voiture << 2) | (Math.min(1023, minutes) << 5) | (Math.min(63, indices) << 15);
+    var sel = Math.floor(Math.random() * 2048);
+    var brouille = (donnees ^ melange(sel + 40503)) & 0x1FFFFF;
+    var controle = melange((((sel << 21) | donnees) >>> 0) ^ 0xA5A5) & 255;
+    var n = (sel * 2097152 + brouille) * 256 + controle, c = "";
+    for(var i = 0; i < 8; i++){ c = ALPHABET_CODE[n % 32] + c; n = Math.floor(n / 32); }
+    return c.slice(0, 4) + "-" + c.slice(4);
+  }
+  function lireCode(texte){
+    var t = String(texte || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+    if(t.length !== 8) return null;
+    var n = 0;
+    for(var i = 0; i < 8; i++){ var v = ALPHABET_CODE.indexOf(t[i]); if(v < 0) return null; n = n * 32 + v; }
+    var controle = n % 256; n = Math.floor(n / 256);
+    var brouille = n % 2097152, sel = Math.floor(n / 2097152);
+    var donnees = (brouille ^ melange(sel + 40503)) & 0x1FFFFF;
+    if((melange((((sel << 21) | donnees) >>> 0) ^ 0xA5A5) & 255) !== controle) return null;
+    if((donnees & 3) !== VERSION_CODE) return null;
+    var voiture = (donnees >> 2) & 7;
+    if(voiture >= NB) return null;
+    return { voiture:voiture, minutes:(donnees >> 5) & 1023, indices:(donnees >> 15) & 63 };
+  }
+  // État d'un joueur qui entre dans la voiture k après avoir tout fait dans les précédentes
+  var ACQUIS = [
+    { f:["valise", "fragE", "capot", "porte1"], inv:["table", "tournevis"] },
+    { f:["frigo", "fragN", "fusiblePose", "porte2"], inv:[] },
+    { f:["coffre", "fragF", "tiroir", "porte3"], inv:["lampe", "badge"] },
+    { f:["caisse", "fragR", "porte4"], inv:["sonde"] },
+    { f:["degel", "sondePosee", "fragI", "porte5"], inv:[], retire:["sonde"] }
+  ];
+  function etatPointDeControle(k, minutes, indices){
+    var e = nouvelEtat(true);
+    for(var i = 0; i < k; i++){
+      ACQUIS[i].f.forEach(function(d){ e.f[d] = true; });
+      e.f["vu" + i] = true;
+      e.inv = e.inv.concat(ACQUIS[i].inv).filter(function(x){ return (ACQUIS[i].retire || []).indexOf(x) < 0; });
+      e.validees.push(i);
+    }
+    e.salle = k; e.voiture = k;
+    e.temps = minutes * 60;
+    e.penalite = indices * PENALITE_INDICE;
+    if(indices) e.indices = { "sauvegarde":indices };
+    return e;
+  }
+  function ouvrirSauvegarde(){
+    if(!enJeu) return;
+    var k = Math.min(etat.salle, NB - 1);
+    var code = fabriquerCode(k, Math.floor(etat.temps / 60), nbIndicesLus());
+    var contenu = h("div", { class:"fiche sombre", role:"dialog", "aria-label":"Sauvegarde" },
+      h("button", { class:"fermer", type:"button", "aria-label":"Fermer", onclick:fermerFiche }, "×"),
+      h("h3", null, "Sauvegarde"),
+      h("p", null, "Votre code de sauvegarde :"),
+      h("p", { class:"code-sauvegarde" }, code),
+      h("p", null, "Il vous ramènera au début de la " + VOITURES[k].titre.toLowerCase() + ", avec tous les objets des voitures précédentes. Le chronomètre et les indices sont conservés." + (k === etat.voiture && etapeCourante(k) && etapeCourante(k).cle !== k + "-0" ? " Les énigmes déjà faites dans cette voiture seront à refaire." : "")),
+      h("button", { class:"btn btn-ambre", type:"button", onclick:function(){ telechargerCode(code); } }, "Télécharger le fichier"),
+      h("p", { class:"petit" }, "Vous pouvez aussi simplement recopier le code. Pour reprendre : page d'accueil du jeu, bouton « Charger une sauvegarde »."));
+    ouvrirFiche("Sauvegarde", "", true, contenu);
+  }
+  function telechargerCode(code){
+    var texte = "LE DERNIER TRAIN · sauvegarde\r\n\r\nCode : " + code + "\r\n\r\nPour reprendre : ouvrir le jeu, cliquer sur « Charger une sauvegarde »,\r\npuis choisir ce fichier (ou recopier le code).\r\n";
+    try{
+      var url = URL.createObjectURL(new Blob(["\ufeff" + texte], { type:"text/plain;charset=utf-8" }));
+      var a = h("a", { href:url, download:"le-dernier-train-sauvegarde.txt" });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    }catch(e){ alert("Téléchargement impossible ici : recopiez le code " + code + "."); }
+  }
+  function ouvrirChargement(){
+    var champ = h("input", { type:"text", class:"champ-code", placeholder:"ex. : K7F2-9XQ4", maxlength:"12", autocomplete:"off", spellcheck:"false", "aria-label":"Code de sauvegarde" });
+    var fichier = h("input", { type:"file", accept:".txt,text/plain", "aria-label":"Fichier de sauvegarde" });
+    var info = h("p", { class:"petit", role:"status" });
+    function valider(){
+      var d = lireCode(champ.value);
+      if(!d){ info.textContent = "Code non reconnu : vérifiez-le (8 caractères, chiffres et lettres)."; info.className = "petit ko"; return; }
+      if(etat.commence && etat.salle < NB && !confirm("Remplacer la partie en cours par cette sauvegarde (" + VOITURES[d.voiture].titre + ") ?")) return;
+      etat = etatPointDeControle(d.voiture, d.minutes, d.indices);
+      sauver();
+      fermerFiche();
+      entrer(d.voiture);
+      J.dire("Sauvegarde chargée : vous reprenez au début de la " + VOITURES[d.voiture].titre.toLowerCase() + ", avec les objets des voitures précédentes.", "ok");
+    }
+    fichier.addEventListener("change", function(){
+      var f = fichier.files && fichier.files[0];
+      if(!f) return;
+      var lecteur = new FileReader();
+      lecteur.onload = function(){
+        var t = String(lecteur.result || ""), m = t.match(/Code\s*:\s*([0-9A-Za-z]{4}-?[0-9A-Za-z]{4})/);
+        champ.value = m ? m[1].toUpperCase() : t.trim().slice(0, 12);
+        valider();
+      };
+      lecteur.readAsText(f);
+    });
+    champ.addEventListener("keydown", function(e){ if(e.key === "Enter") valider(); });
+    var contenu = h("div", { class:"fiche sombre", role:"dialog", "aria-label":"Charger une sauvegarde" },
+      h("button", { class:"fermer", type:"button", "aria-label":"Fermer", onclick:fermerFiche }, "×"),
+      h("h3", null, "Charger une sauvegarde"),
+      h("p", null, "Choisissez le fichier téléchargé avec le bouton « Sauvegarder »…"),
+      h("label", { class:"choix-fichier" }, fichier),
+      h("p", null, "… ou tapez le code :"),
+      h("div", { class:"ligne-code" }, champ, h("button", { class:"btn btn-ambre", type:"button", onclick:valider }, "Charger")),
+      info);
+    ouvrirFiche("Charger une sauvegarde", "", true, contenu);
+    champ.focus();
+  }
+  window.EscapeCode = { fabriquer:fabriquerCode, lire:lireCode };   // pour les tests automatiques
+
   function regle(t, txt){ return h("div", { class:"regle" }, h("b", null, t), txt); }
   function recommencer(){
     if(!confirm("Recommencer depuis la voiture 1 ? La progression, l'inventaire et le chronomètre seront remis à zéro.")) return;
