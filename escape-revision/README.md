@@ -17,7 +17,7 @@ Certaines énigmes ne demandent que de l'observation, d'autres une notion de l'a
 
 Mécaniques : objets cliquables dans les scènes, gros plans, glisser-déposer (ou clic sur la pièce puis sur l'emplacement), molettes de cadenas, clavier de coffre, objets d'inventaire à utiliser sur le décor, chronomètre.
 Trois erreurs d'affilée sur une énigme bloquent le jeu 20 secondes (« signal rouge »). Deux indices par étape : le premier n'est proposé qu'après 3 minutes passées sur l'étape, le second après 6 minutes, et chacun ajoute 2 minutes au chronomètre.
-Tout fonctionne hors ligne : les illustrations sont intégrées dans le fichier (aucune image ni bibliothèque à télécharger), aucun son. Les chiffres, inscriptions et changements d'état (porte ouverte, coffre ouvert, dégel…) sont dessinés par-dessus les illustrations, et les gros plans des énigmes sont dessinés en SVG.
+Tout fonctionne hors ligne : les illustrations sont intégrées dans le fichier (aucune image ni bibliothèque à télécharger), aucun son. Les chiffres, inscriptions et changements d'état (porte ouverte, coffre ouvert, dégel…) sont dessinés par-dessus les illustrations, et la plupart des gros plans des énigmes sont dessinés en SVG (quatre d'entre eux ont un fond illustré).
 
 ## Les deux versions
 
@@ -66,7 +66,7 @@ Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appel
 1. Modifier les fichiers du dossier `escape-revision/src/` :
    - `jeu.js` : dessins, textes, indices, valeurs numériques et réponses de chaque voiture (chercher « SOLUTION ») ;
    - `jeu.css` : apparence ;
-   - `img/` : les illustrations des scènes (`voiture1.webp` à `voiture5.webp`, `cabine.webp`, `quai.webp`, `arrivee.webp`), au format WebP 1600 × 900 (16:9). Pour en remplacer une, garder le même nom et le même cadrage : les zones cliquables de chaque voiture sont placées sur les objets de l'image (coordonnées dans `jeu.js`, sur une scène de 1000 × 560). Les illustrations ne contiennent aucun texte ni chiffre : ceux qui servent aux énigmes sont ajoutés par `jeu.js` ;
+   - `img/` : les illustrations des scènes (`voiture1.webp` à `voiture5.webp`, `cabine.webp`, `quai.webp`, `arrivee.webp`, et les fonds de quatre gros plans : `gp-tiroir.webp`, `gp-caisse.webp`, `gp-passerelle.webp`, `gp-disjoncteur.webp`), au format WebP 1600 × 900 (16:9). Pour en remplacer une, garder le même nom et le même cadrage : les zones cliquables de chaque voiture sont placées sur les objets de l'image (coordonnées dans `jeu.js`, sur une scène de 1000 × 560). Les illustrations ne contiennent aucun texte ni chiffre : ceux qui servent aux énigmes sont ajoutés par `jeu.js` ;
    - `scorm.js`, `stockage-local.js` : sauvegarde (normalement rien à changer).
 2. Reconstruire les deux versions : `python3 escape-revision/build.py`
    (Python 3, sans aucune installation). Les images de `src/img/` sont intégrées dans le fichier. Cela régénère la page autonome, le dossier `dist/scorm/` et le zip.

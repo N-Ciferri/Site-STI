@@ -580,13 +580,10 @@
           if(J.f("tiroir")) return J.dire("Le tiroir est vide.");
           J.grosPlan("Meuble à tiroirs", function(gp){
             var g = gp.c("objets");
-            g.appendChild(s("rect", { x:220, y:40, width:560, height:480, rx:14, fill:"#7d8793", stroke:"#3a4655", "stroke-width":6 }));
-            [70, 230, 390].forEach(function(y){ g.appendChild(s("rect", { x:250, y:y, width:500, height:130, rx:8, fill:"#99a3ae", stroke:"#4a5563", "stroke-width":3 })); });
-            g.appendChild(s("rect", { x:330, y:236, width:340, height:180, rx:12, fill:"#2a3442", stroke:"#c3a24a", "stroke-width":3 }));
-            g.appendChild(texte(500, 262, "Serrure à 3 chiffres", "txt-p", "middle"));
+            fond(gp, "gp-tiroir");
             var chiffres = "0123456789".split("");
-            var r = [0, 1, 2].map(function(k){ return roue(g, 392 + k * 80, 270, { valeurs:chiffres, nom:"chiffre " + (k + 1) + " du tiroir" }); });
-            bouton(g, 390, 450, 220, 50, "Ouvrir le tiroir", function(){
+            var r = [0, 1, 2].map(function(k){ return roue(g, 437 + k * 44, 219, { valeurs:chiffres, largeur:38, nom:"chiffre " + (k + 1) + " du tiroir" }); });
+            bouton(g, 390, 400, 220, 50, "Ouvrir le tiroir", function(){
               var code = r.map(function(x){ return x.valeur(); }).join("");
               if(code !== "129") return J.essai(false, "Le tiroir reste bloqué.");
               J.essai(true);
@@ -680,15 +677,13 @@
           if(J.f("caisse")) return grosPlanTreuil();
           J.grosPlan("Cadenas de la caisse de pièces", function(gp){
             var g = gp.c("objets");
-            g.appendChild(s("rect", { x:120, y:60, width:760, height:440, rx:10, fill:"#8a6a3a", stroke:"#4a3a1a", "stroke-width":6 }));
-            g.appendChild(s("path", { d:"M120 60 L880 500 M880 60 L120 500", stroke:"#4a3a1a", "stroke-width":6, opacity:.5 }));
-            g.appendChild(s("rect", { x:300, y:90, width:400, height:60, rx:4, class:"etiq" }));
-            g.appendChild(s("text", { x:500, y:118, class:"etiq-txt", "text-anchor":"middle", style:"font-size:13px" }, "Combinaison : les 3 étiquettes rouges des bagages,"));
-            g.appendChild(s("text", { x:500, y:138, class:"etiq-txt", "text-anchor":"middle", style:"font-size:13px" }, "du plus petit bagage au plus grand."));
-            g.appendChild(s("rect", { x:330, y:180, width:340, height:200, rx:18, fill:"#c3a24a", stroke:"#7a6224", "stroke-width":5 }));
+            fond(gp, "gp-caisse");
+            ["Code :", "étiquettes rouges", "des bagages, du plus", "petit au plus grand"].forEach(function(l, k){
+              g.appendChild(s("text", { x:478, y:88 + k * 13, class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + (k ? 9.5 : 11) + "px" }, l));
+            });
             var chiffres = "0123456789".split("");
-            var r = [0, 1, 2].map(function(k){ return roue(g, 392 + k * 80, 206, { valeurs:chiffres, nom:"chiffre " + (k + 1) + " de la caisse" }); });
-            bouton(g, 390, 410, 220, 50, "Ouvrir la caisse", function(){
+            var r = [0, 1, 2].map(function(k){ return roue(g, 445 + k * 38, 309, { valeurs:chiffres, largeur:32, nom:"chiffre " + (k + 1) + " de la caisse" }); });
+            bouton(g, 390, 470, 220, 50, "Ouvrir la caisse", function(){
               var code = r.map(function(x){ return x.valeur(); }).join("");
               if(code !== "835") return J.essai(false, "Le cadenas ne cède pas.");
               J.essai(true);
@@ -1079,40 +1074,34 @@
   function grosPlanPasserelle(){
     J.grosPlan("Passerelle vers la locomotive", function(gp){
       var o = gp.c("objets");
-      // vue de côté : bout de la voiture 5, vide, locomotive
-      o.appendChild(s("rect", { x:20, y:60, width:230, height:200, fill:"#2b3644", stroke:"#4a5868", "stroke-width":3 }));
-      o.appendChild(texte(135, 100, "Voiture 5", "txt-p", "middle"));
-      o.appendChild(s("rect", { x:750, y:60, width:230, height:200, fill:"#5a1c16", stroke:"#7a2e2e", "stroke-width":3 }));
-      o.appendChild(texte(865, 100, "Locomotive", "txt-p", "middle"));
-      o.appendChild(s("rect", { x:250, y:250, width:500, height:60, fill:"#050608" }));
-      o.appendChild(s("path", { d:"M282 238 L274 262 H290 Z M718 238 L710 262 H726 Z", fill:"#93a1b3" }));
-      o.appendChild(s("path", { d:"M285 236 L420 300 M715 236 L590 305", stroke:"#6e4a2c", "stroke-width":9, opacity:.6 }));
-      o.appendChild(texte(500, 296, "ancienne planche, brisée", "txt-p", "middle"));
-      // charge et portée
-      o.appendChild(s("line", { x1:500, y1:120, x2:500, y2:182, stroke:"#ffb627", "stroke-width":4, "marker-end":gp.fleche }));
-      o.appendChild(texte(500, 112, "F = 1 000 N (une personne et ses bagages)", "txt-p", "middle"));
-      o.appendChild(s("line", { x1:282, y1:272, x2:718, y2:272, stroke:"#cfd8e3", "stroke-width":1.5, "marker-start":gp.fleche, "marker-end":gp.fleche }));
-      o.appendChild(s("rect", { x:452, y:262, width:96, height:20, rx:4, fill:"#0f141b" }));
-      o.appendChild(texte(500, 277, "L = 1,20 m", "txt-p", "middle"));
-      var pl = new Plateau(gp);
-      var z = pl.zone(270, 192, 460, 44, "planche entre les deux appuis");
-      // fiche de calcul
-      o.appendChild(s("rect", { x:20, y:330, width:440, height:210, rx:6, class:"etiq" }));
-      [["Planche sur deux appuis, charge au milieu", 356, 14, 700], ["Moment maxi : M = F × L ÷ 4", 386, 14], ["Section b × h (h = épaisseur) : I/v = b × h² ÷ 6", 412, 14],
-       ["Contrainte : σ = M ÷ (I/v)", 438, 14], ["Bois de la planche : Rpe = 10 MPa", 464, 14, 700], ["Condition : σ ≤ Rpe        (1 MPa = 1 N/mm²)", 490, 13],
-       ["Planches de rechange, rangées contre la paroi →", 522, 12]].forEach(function(l){
-        o.appendChild(s("text", { x:240, y:l[1], class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + l[2] + "px;font-weight:" + (l[3] || 400) }, l[0]));
+      fond(gp, "gp-passerelle");
+      // fiche de calcul, dans le ciel entre la voiture et la locomotive
+      o.appendChild(s("rect", { x:335, y:62, width:330, height:166, rx:6, class:"etiq", opacity:.95 }));
+      [["Planche sur deux appuis, charge au milieu", 82, 12, 700], ["Moment maxi : M = F × L ÷ 4", 103, 12], ["Section b × h (h = épaisseur) : I/v = b × h² ÷ 6", 124, 12],
+       ["Contrainte : σ = M ÷ (I/v)", 145, 12], ["Bois : Rpe = 10 MPa     (1 MPa = 1 N/mm²)", 166, 12, 700], ["Condition : σ ≤ Rpe", 187, 12],
+       ["Planches de rechange : en bas ↓", 214, 11]].forEach(function(l){
+        o.appendChild(s("text", { x:500, y:l[1], class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + l[2] + "px;font-weight:" + (l[3] || 400) }, l[0]));
       });
+      // charge et portée
+      o.appendChild(s("line", { x1:497, y1:238, x2:497, y2:312, stroke:"#ffb627", "stroke-width":4, "marker-end":gp.fleche }));
+      o.appendChild(s("rect", { x:508, y:256, width:212, height:22, rx:11, fill:"rgba(6,8,11,.75)" }));
+      o.appendChild(texte(614, 272, "F = 1 000 N (personne + bagages)", "txt-p", "middle"));
+      o.appendChild(s("path", { d:"M390 362 V448 M605 362 V448", stroke:"#cfd8e3", "stroke-width":1.2, "stroke-dasharray":"4 4" }));
+      o.appendChild(s("line", { x1:392, y1:440, x2:603, y2:440, stroke:"#cfd8e3", "stroke-width":1.5, "marker-start":gp.fleche, "marker-end":gp.fleche }));
+      o.appendChild(s("rect", { x:452, y:429, width:96, height:22, rx:11, fill:"rgba(6,8,11,.8)" }));
+      o.appendChild(texte(500, 445, "L = 1,20 m", "txt-p", "middle"));
+      var pl = new Plateau(gp);
+      var z = pl.zone(362, 322, 268, 40, "planche entre les deux appuis");
       // SOLUTION : M = 300 000 N·mm ; seule la planche 200 × 35 donne σ ≤ 10 MPa (7,3 MPa)
       [[300, 22], [200, 35], [200, 18], [200, 27]].forEach(function(p, k){
-        pl.piece(730, 352 + k * 50, p, "Planche " + p[0] + " × " + p[1] + " mm", function(g){
+        pl.piece(125 + k * 250, 492, p, "Planche " + p[0] + " × " + p[1] + " mm", function(g){
           var e = p[1] * .9;
-          g.appendChild(s("rect", { x:-210, y:-e / 2, width:420, height:e, rx:3, class:"fond", style:"fill:#8a6238" }));
+          g.appendChild(s("rect", { x:-115, y:-e / 2, width:230, height:e, rx:3, class:"fond", style:"fill:#8a6238" }));
           g.appendChild(s("rect", { x:-60, y:-11, width:120, height:22, rx:4, fill:"#0f141b", opacity:.85 }));
           g.appendChild(texte(0, 5, "b × h = " + p[0] + " × " + p[1], "piece-z", "middle"));
         });
       });
-      bouton(o, 380, 20, 240, 44, "Traverser la passerelle", function(){
+      bouton(o, 380, 10, 240, 44, "Traverser la passerelle", function(){
         var p = pl.valeur(z);
         if(!p) return J.essai(false, "Il faut d'abord poser une planche sur les deux appuis.", true);
         var sigma = 1000 * 1200 / 4 / (p[0] * p[1] * p[1] / 6);
@@ -1128,21 +1117,18 @@
     if(J.f("compresseur") || J.f("frein")) return J.dire("Le disjoncteur du compresseur est enclenché : le frein a sa pression.");
     J.grosPlan("Tableau des disjoncteurs", function(gp){
       var o = gp.c("objets");
-      o.appendChild(s("rect", { x:40, y:40, width:430, height:250, rx:6, class:"etiq" }));
-      [["COMPRESSEUR D'AIR DU FREIN", 76, 15], ["Moteur monophasé 230 V ~", 116, 14], ["Puissance absorbée : 3 200 W", 146, 14], ["(facteur de puissance pris égal à 1)", 172, 12]].forEach(function(l){
-        o.appendChild(s("text", { x:255, y:l[1], class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + l[2] + "px" }, l[0]));
+      fond(gp, "gp-disjoncteur");
+      [["COMPRESSEUR D'AIR DU FREIN", 196, 14, 700], ["Moteur monophasé 230 V ~", 228, 13], ["Puissance absorbée : 3 200 W", 252, 13], ["(facteur de puissance pris égal à 1)", 274, 11],
+       ["Câble d'alimentation : cuivre 1,5 mm²", 314, 12], ["courant admissible : 16 A au maximum", 336, 12, 700]].forEach(function(l){
+        o.appendChild(s("text", { x:277, y:l[1], class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + l[2] + "px;font-weight:" + (l[3] || 400) }, l[0]));
       });
-      o.appendChild(s("line", { x1:70, x2:440, y1:196, y2:196, stroke:"#8a7a50" }));
-      o.appendChild(s("text", { x:255, y:226, class:"etiq-txt", "text-anchor":"middle", style:"font-size:13px" }, "Câble d'alimentation : cuivre 1,5 mm²"));
-      o.appendChild(s("text", { x:255, y:252, class:"etiq-txt", "text-anchor":"middle", style:"font-size:13px" }, "courant admissible : 16 A au maximum"));
-      o.appendChild(s("rect", { x:520, y:40, width:440, height:400, rx:10, class:"boitier" }));
-      o.appendChild(texte(740, 80, "Disjoncteur du compresseur", "txt txt-b", "middle"));
-      o.appendChild(texte(740, 104, "choisir le calibre, puis enclencher", "txt-p", "middle"));
+      o.appendChild(s("line", { x1:170, x2:385, y1:292, y2:292, stroke:"#8a7a50" }));
+      o.appendChild(s("rect", { x:530, y:134, width:330, height:26, rx:13, fill:"rgba(6,8,11,.78)" }));
+      o.appendChild(texte(695, 152, "Disjoncteur manquant : choisir le calibre", "txt-p", "middle"));
       // SOLUTION : I = 3200 / 230 ≈ 13,9 A ; 13,9 A ≤ calibre ≤ 16 A → 16 A
       var calibres = ["6 A", "10 A", "16 A", "20 A", "32 A"];
-      var r = roue(o, 690, 130, { valeurs:calibres, largeur:100, nom:"calibre du disjoncteur" });
-      o.appendChild(texte(270, 340, "Manomètre du frein : 0 bar", "txt-m", "middle"));
-      bouton(o, 600, 330, 280, 56, "Enclencher le disjoncteur", function(){
+      var r = roue(o, 640, 192, { valeurs:calibres, largeur:90, nom:"calibre du disjoncteur" });
+      bouton(o, 565, 368, 260, 48, "Enclencher le disjoncteur", function(){
         var c = parseInt(r.valeur(), 10);
         if(c < 14) return J.essai(false, "Le compresseur démarre… et le disjoncteur déclenche aussitôt : le calibre de " + c + " A est trop faible pour le courant consommé.");
         if(c > 16) return J.essai(false, "Le compresseur tourne, mais un disjoncteur de " + c + " A laisserait passer plus que ce que supporte le câble : en cas de surcharge, il chaufferait sans être protégé. Refusé par l'automate de sécurité.");
