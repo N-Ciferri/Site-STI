@@ -129,6 +129,17 @@
   }
   // Tampon : recopie un morceau du fond décalé de (dx, dy) sur le rectangle donné,
   // pour effacer de l'illustration un objet que l'on a ramassé ou ouvert.
+  // Calque illustré d'un état (valise ouverte, vitres dégelées…) posé sur le décor ; null si l'image manque
+  function calque(nom, x, y, w, hh){
+    var src = (window.EscapeImages || {})[nom];
+    return src ? s("image", { href:src, x:x, y:y, width:w, height:hh, preserveAspectRatio:"none" }) : null;
+  }
+  function poserCalque(sc, nom, x, y, w, hh){
+    var c = calque(nom, x, y, w, hh);
+    if(c) sc.c("decor").appendChild(c);
+    return !!c;
+  }
+
   function tampon(sc, x, y, w, hh, dx, dy){
     if(!sc.fond) return;
     var id = nouvelId("tampon"), flou = nouvelId("flou");
@@ -600,13 +611,13 @@
         o.appendChild(s("text", { x:541, y:345, class:"chiffre-etiquette", "text-anchor":"middle", style:"font-size:13px" }, String(V[2])));
         if(J.a("table")) tampon(sc, 196, 420, 116, 72, 0, 58);
         // valise ouverte
-        if(J.f("valise")){
+        if(J.f("valise") && !poserCalque(sc, "etat-valise", 550, 380.25, 181.25, 171.88)){
           o.appendChild(s("path", { d:"M572 432 L588 372 H716 L698 432 Z", fill:"#3f2716", stroke:"#2a180c", "stroke-width":3 }));
           o.appendChild(s("path", { d:"M582 426 L594 380 H706 L692 426 Z", fill:"#5b3a22", stroke:"#2a180c", "stroke-width":1.5 }));
           o.appendChild(s("path", { d:"M574 432 H696 L692 446 H578 Z", fill:"#1a0f08" }));
         }
         // boîtier de commande de la porte
-        if(J.f("capot")){
+        if(J.f("capot") && !poserCalque(sc, "etat-capot", 921.25, 196.5, 51.25, 83.75)){
           o.appendChild(s("rect", { x:934, y:209, width:38, height:58, rx:3, fill:"#121821", stroke:"#2a3442" }));
           o.appendChild(s("path", { d:"M940 222 h26 M940 237 h14 M940 252 h22", stroke:J.f("porte1") ? "#ffb627" : "#4b5768", "stroke-width":3 }));
         }
@@ -680,7 +691,7 @@
         o.appendChild(texte(598, 156, "MENU", "craie", "middle"));
         [170, 182].forEach(function(y){ o.appendChild(s("line", { x1:548, x2:648, y1:y, y2:y, stroke:"#cfd8cf", "stroke-width":2, "stroke-dasharray":"22 5 34 6", opacity:.6 })); });
         // réfrigérateur ouvert : plus de cadenas, lumière intérieure
-        if(J.f("frigo")){
+        if(J.f("frigo") && !poserCalque(sc, "etat-frigo", 608.75, 202.75, 78.75, 215)){
           tampon(sc, 608, 294, 34, 60, 0, -58);
         }
         o.appendChild(s("circle", { cx:765, cy:210, r:5, class:J.f("porte2") ? "voyant vert" : "voyant" }));
@@ -745,11 +756,11 @@
         for(var k = 0; k < 6; k++) o.appendChild(s("rect", { x:571 + k * 28, y:214, width:24, height:18, rx:3, fill:k === 2 ? "#ffb627" : (k === 5 ? "#7a2018" : "#2c4a7a") }));
         o.appendChild(s("text", { x:652, y:264, class:"etiq-txt", "text-anchor":"middle", style:"font-size:11px" }, "Vous êtes ici : voiture 3"));
         // coffre ouvert
-        if(J.f("coffre")){
+        if(J.f("coffre") && !poserCalque(sc, "etat-coffre", 500, 370.25, 112.5, 153.75)){
           o.appendChild(s("rect", { x:513, y:368, width:88, height:118, rx:3, fill:"#0d1117", stroke:"#1f2731", "stroke-width":3 }));
           o.appendChild(s("path", { d:"M513 368 L474 350 V502 L513 486 Z", fill:"#4a5563", stroke:"#1f2731", "stroke-width":2 }));
         }
-        if(J.f("tiroir")) o.appendChild(s("path", { d:"M429 322 h56 l8 14 h-72 Z", fill:"#8a939c", stroke:"#2a3038", "stroke-width":1.5 }));
+        if(J.f("tiroir") && !poserCalque(sc, "etat-tiroir", 375, 361.5, 106.25, 96.25)) o.appendChild(s("path", { d:"M429 322 h56 l8 14 h-72 Z", fill:"#8a939c", stroke:"#2a3038", "stroke-width":1.5 }));
         o.appendChild(s("circle", { cx:823, cy:240, r:3.5, class:J.f("porte3") ? "voyant vert" : "voyant" }));
 
         objet(sc, 552, 160, 200, 145, { nom:"Affiche : composition du train", voir:function(){ J.zoom("Composition du train de nuit", "<p class='mono'>1 · Couchettes<br>2 · Bar<br>3 · Service, bureau du contrôleur ← vous êtes ici<br>4 · Fourgon à bagages<br>5 · Couchettes<br>6 · Locomotive (cabine de conduite)</p>"); } });
@@ -914,8 +925,13 @@
         var o = sc.c("objets"), chaud = J.f("degel") || J.f("porte5");
         if(chaud){
           // dégel : les vitres redeviennent transparentes
-          o.appendChild(s("rect", { x:6, y:44, width:194, height:392, rx:22, fill:"#0d1a2e", opacity:.72 }));
-          o.appendChild(s("rect", { x:554, y:186, width:170, height:146, rx:16, fill:"#0d1a2e", opacity:.82 }));
+          if(poserCalque(sc, "etat-degel-g", 0, -1, 245, 518.75)){
+            poserCalque(sc, "etat-degel-f", 538.75, 177.75, 191.25, 163.75);
+            poserCalque(sc, "etat-degel-p", 938.75, 181.5, 55, 155);
+          } else {
+            o.appendChild(s("rect", { x:6, y:44, width:194, height:392, rx:22, fill:"#0d1a2e", opacity:.72 }));
+            o.appendChild(s("rect", { x:554, y:186, width:170, height:146, rx:16, fill:"#0d1a2e", opacity:.82 }));
+          }
           o.appendChild(texte(639, 276, "◆ " + pt().lettre["◆"], "buee", "middle"));
         }
         o.appendChild(s("rect", { x:495, y:213, width:22, height:13, rx:2, fill:"#0b1a10" }));
@@ -1063,7 +1079,7 @@
       // porte-fusible (en haut à gauche de la platine)
       o.appendChild(s("rect", { x:331, y:244, width:110, height:20, rx:10, fill:"rgba(6,8,11,.8)" }));
       o.appendChild(s("text", { x:386, y:258, class:"txt-p", "text-anchor":"middle", style:"font-size:11px" }, "Fusible 10 A"));
-      var fus = s("g", { class:J.f("fusiblePose") ? "" : "cache" }, s("rect", { x:373, y:164, width:30, height:52, rx:7, fill:"#e8eef5", stroke:"#5a6676", "stroke-width":2 }), s("line", { x1:388, y1:170, x2:388, y2:210, stroke:"#555", "stroke-width":2 }));
+      var fus = s("g", { class:J.f("fusiblePose") ? "" : "cache" }, calque("etat-fusible", 368.75, 149, 35, 75) || s("g", null, s("rect", { x:373, y:164, width:30, height:52, rx:7, fill:"#e8eef5", stroke:"#5a6676", "stroke-width":2 }), s("line", { x1:388, y1:170, x2:388, y2:210, stroke:"#555", "stroke-width":2 })));
       o.appendChild(fus);
       objet(gp, 350, 140, 75, 100, { nom:"Porte-fusible", voir:function(){ J.dire(J.f("fusiblePose") ? "Le fusible est en place." : "Le porte-fusible est vide."); },
         avec:{ fusible:function(){ J.retirer("fusible"); J.set("fusiblePose"); fus.setAttribute("class", ""); J.dire("Vous clipsez le fusible dans son support.", "ok"); } } });
