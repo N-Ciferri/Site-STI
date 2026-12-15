@@ -111,6 +111,17 @@
     if(src) sc.c("decor").appendChild(s("image", { href:src, x:0, y:-1, width:1000, height:562.5, preserveAspectRatio:"none" }));
     else sc.c("decor").appendChild(s("rect", { x:0, y:0, width:1000, height:560, fill:"#151b24" }));
   }
+  // Gros plan d'un contenant ouvert (valise, coffre…) : un clic sur l'un des objets visibles ramasse tout le contenu
+  function grosPlanOuvert(titre, image, objets, prendreTout, msgOuverture){
+    J.grosPlan(titre, function(gp){
+      fond(gp, image);
+      pastille(gp.c("objets"), 500, 24, 300, "Cliquez sur ce que vous voulez prendre");
+      objets.forEach(function(ob){
+        objet(gp, ob[1], ob[2], ob[3], ob[4], { nom:ob[0], voir:function(){ J.fermerGP(); prendreTout(); } });
+      });
+    });
+    if(msgOuverture) J.dire(msgOuverture, "ok");
+  }
   // Petite étiquette sombre et lisible posée sur une illustration
   function pastille(parent, cx, cy, w, contenu){
     parent.appendChild(s("rect", { x:cx - w / 2, y:cy - 12, width:w, height:24, rx:12, fill:"rgba(6,8,11,.8)" }));
@@ -223,11 +234,13 @@
       g.appendChild(texte(6, 5, label, "piece-txt", "middle"));
     };
   }
-  function dessinCarte(label, icone, w){
+  function dessinCarte(label, icone, w, taille){
     return function(g){
       g.appendChild(s("rect", { x:-w / 2, y:-23, width:w, height:46, rx:7, class:"fond" }));
-      if(icone){ var ic = icone(); deplacer(ic, -w / 2 + 24, 0); g.appendChild(ic); }
-      g.appendChild(texte(icone ? 16 : 0, 5, label, "piece-txt", "middle"));
+      if(icone){ var ic = icone(); deplacer(ic, -w / 2 + (taille ? 18 : 24), 0); g.appendChild(ic); }
+      var tx = texte(icone ? (taille ? 12 : 16) : 0, 5, label, "piece-txt", "middle");
+      if(taille) tx.style.fontSize = taille + "px";
+      g.appendChild(tx);
     };
   }
 
@@ -428,7 +441,7 @@
       intro:"Vous vous réveillez dans un compartiment couchettes. Le train roule à vive allure, le couloir est désert et la porte vers la voiture 2 est verrouillée. Dans le haut-parleur, une annonce grésille : « … voie fermée après la gare de Vacances… freinage impossible depuis le poste central… ». Il faut rejoindre la cabine de conduite.",
       porteFermee:"La porte est verrouillée électriquement. Son boîtier de commande est juste à côté.",
       etapes:[
-        { fait:function(){ return J.f("valise"); }, objectif:"Ouvrir la valise.",
+        { fait:function(){ return J.f("valise") && (J.a("tournevis") || J.f("capot")); }, objectif:"Ouvrir la valise.",
           indices:["Le cadenas de la valise a trois molettes de couleurs : rouge, bleu, vert. Cherchez des chiffres de ces couleurs dans le compartiment.",
                    "Rouge : la plaque du compartiment (4). Bleu : l'oreiller (7). Vert : l'étiquette de la bouteille (2). Code : 4-7-2."] },
         { fait:function(){ return J.f("capot"); }, objectif:"Ouvrir le boîtier de commande de la porte.",
@@ -468,7 +481,7 @@
         objet(sc, 662, 164, 92, 64, { nom:"Plaque du compartiment", voir:function(){ J.dire("Une plaque rouge : « Compartiment 4 »."); } });
         objet(sc, 522, 300, 38, 66, { nom:"Bouteille", voir:function(){ J.dire("Une bouteille d'eau gazeuse. Sur l'étiquette verte, un gros 2."); } });
         objet(sc, 562, 400, 145, 135, { nom:"Valise", voir:function(){
-          if(J.f("valise")) return J.dire("La valise est vide maintenant.");
+          if(J.f("valise")) return (J.a("tournevis") || J.f("capot")) ? J.dire("La valise est vide maintenant.") : valiseOuverte();
           J.grosPlan("Valise", function(gp){
             var g = gp.c("objets");
             fond(gp, "gp-valise");
@@ -482,13 +495,17 @@
               var code = r1.valeur() + r2.valeur() + r3.valeur();
               if(code !== "472") return J.essai(false, "Le cadenas ne bouge pas.");
               J.essai(true);
-              J.set("valise"); J.set("fragE");
-              J.prendre("tournevis");
-              J.fermerGP();
-              J.dire("Clic ! Dans la valise, sous des vêtements : un <b>tournevis</b> et un <b>morceau de papier déchiré</b> où l'on lit " + fragmentDessin("●", "E") + ". Les deux vont dans l'inventaire.", "ok");
+              J.set("valise");
+              valiseOuverte("Clic ! Le cadenas s'ouvre.");
             });
           });
         } });
+        function valiseOuverte(msg){
+          grosPlanOuvert("Valise ouverte", "gp-valise-ouverte", [["Tournevis", 298, 274, 230, 96], ["Morceau de papier déchiré", 530, 294, 198, 98]], function(){
+            J.set("fragE"); J.prendre("tournevis");
+            J.dire("Vous prenez le <b>tournevis</b> et le <b>morceau de papier déchiré</b>, où l'on lit " + fragmentDessin("●", "E") + ". Les deux vont dans l'inventaire.", "ok");
+          }, msg);
+        }
         objet(sc, 922, 196, 62, 84, { nom:"Boîtier de commande de la porte",
           voir:function(){
             if(!J.f("capot")) return J.dire("Le capot du boîtier est fixé par quatre vis cruciformes.");
@@ -508,7 +525,7 @@
       intro:"La voiture-bar, éclairée par des néons blafards. La porte vers la voiture 3 est une porte motorisée : elle est restée bloquée, et le voyant de l'armoire électrique est rouge.",
       porteFermee:"La porte motorisée ne réagit pas : elle n'est plus alimentée. L'armoire électrique est juste à côté.",
       etapes:[
-        { fait:function(){ return J.f("frigo"); }, objectif:"Ouvrir le réfrigérateur.",
+        { fait:function(){ return J.f("frigo") && (J.a("fusible") || J.f("fusiblePose")); }, objectif:"Ouvrir le réfrigérateur.",
           indices:["Le dernier ticket de la caisse donne le code du cadenas en hexadécimal. Chaque paire de chiffres est le code d'un caractère. La page de cours trouvée dans la voiture 1 donne les codes ASCII.",
                    "47 = 4 × 16 + 7 = 71, c'est 'G'. 4C = 76 'L', 41 = 65 'A', 43 = 67 'C', 45 = 69 'E'. Code : GLACE."] },
         { fait:function(){ return J.f("fusiblePose"); }, objectif:"Remettre l'armoire électrique en état.",
@@ -538,7 +555,7 @@
         } });
         objet(sc, 810, 230, 28, 52, { nom:"Bouton de la porte", voir:function(){ J.dire("Le bouton d'ouverture de la porte. Sans courant, il ne fait rien."); } });
         objet(sc, 552, 210, 132, 235, { nom:"Réfrigérateur", voir:function(){
-          if(J.f("frigo")) return J.dire("Le réfrigérateur est ouvert. Il ne reste que des yaourts.");
+          if(J.f("frigo")) return (J.a("fusible") || J.f("fusiblePose")) ? J.dire("Le réfrigérateur est ouvert. Il ne reste que des yaourts.") : frigoOuvert();
           J.grosPlan("Cadenas du réfrigérateur", function(gp){
             var g = gp.c("objets");
             fond(gp, "gp-frigo");
@@ -551,13 +568,17 @@
               // SOLUTION : 47 4C 41 43 45 = 71 76 65 67 69 = GLACE
               if(mot !== "GLACE") return J.essai(false, "Le cadenas reste fermé.");
               J.essai(true);
-              J.set("frigo"); J.set("fragN");
-              J.prendre("fusible");
-              J.fermerGP();
-              J.dire("Le cadenas s'ouvre. Entre deux yaourts : un <b>fusible</b> étiqueté « Armoire de la porte, voiture 2 », et un papier déchiré : " + fragmentDessin("★", "N") + ".", "ok");
+              J.set("frigo");
+              frigoOuvert("Le cadenas s'ouvre, les portes du réfrigérateur aussi.");
             });
           });
         } });
+        function frigoOuvert(msg){
+          grosPlanOuvert("Réfrigérateur ouvert", "gp-frigo-ouvert", [["Fusible", 432, 236, 64, 48], ["Morceau de papier déchiré", 496, 242, 70, 46]], function(){
+            J.set("fragN"); J.prendre("fusible");
+            J.dire("Entre deux yaourts : un <b>fusible</b> étiqueté « Armoire de la porte, voiture 2 », et un papier déchiré : " + fragmentDessin("★", "N") + ". Vous prenez les deux.", "ok");
+          }, msg);
+        }
         objet(sc, 686, 184, 102, 148, { nom:"Armoire électrique", voir:grosPlanArmoire, avec:{ fusible:function(){ grosPlanArmoire(); J.dire("L'armoire est ouverte : prenez de nouveau le fusible en main et cliquez sur le porte-fusible vide."); } } });
       }
     },
@@ -568,10 +589,10 @@
       intro:"Le bureau du contrôleur. Des papiers en désordre, un coffre-fort au sol. La porte vers le fourgon est tenue par une ventouse magnétique, commandée par un lecteur de badge… dont l'électronique a été démontée.",
       porteFermee:"La porte est maintenue fermée par une ventouse magnétique. Le lecteur de badge, à côté, est éteint.",
       etapes:[
-        { fait:function(){ return J.f("coffre"); }, objectif:"Ouvrir le coffre-fort.",
+        { fait:function(){ return J.f("coffre") && J.a("lampe"); }, objectif:"Ouvrir le coffre-fort.",
           indices:["Le post-it du coffre parle de l'année où les LED seront remboursées. Il faut le temps de retour sur investissement : coût de l'investissement ÷ économie réalisée chaque année.",
                    "Économie : 1 100 − 400 = 700 € par an. 4 200 ÷ 700 = 6 ans. Installées en janvier 2026 : remboursées en 2032."] },
-        { fait:function(){ return J.f("tiroir") || J.f("porte3"); }, objectif:"Ouvrir le petit meuble à tiroirs du bureau.",
+        { fait:function(){ return (J.f("tiroir") && J.a("badge")) || J.f("porte3"); }, objectif:"Ouvrir le petit meuble à tiroirs du bureau.",
           indices:["Le pense-bête du contrôleur, au mur, est un programme Python : exécutez-le à la main en notant la valeur de code à chaque tour de boucle. Attention, range(1, 6) donne i = 1, 2, 3, 4, 5.",
                    "Départ 100. i = 1 (impair) : 101. i = 2 (pair) : 99. i = 3 : 108. i = 4 : 104. i = 5 : 129. Code : 1-2-9."] },
         { fait:function(){ return J.f("porte3"); }, objectif:"Remettre le lecteur de badge en service et ouvrir la porte.",
@@ -599,7 +620,7 @@
         // SOLUTION (tiroir) : 100 +1 -2 +9 -4 +25 = 129
         objet(sc, 150, 226, 270, 84, { nom:"Notes au mur", voir:function(){ J.zoom("Pense-bête du contrôleur", "<p>Au milieu des horaires et des consignes, une feuille épinglée :</p><pre class='mono code'># code du tiroir du bureau\n# (pour ne plus l'oublier)\ncode = 100\nfor i in range(1, 6):\n    if i % 2 == 1:\n        code = code + i * i\n    else:\n        code = code - i\nprint(code)</pre>"); } });
         objet(sc, 424, 284, 66, 40, { nom:"Meuble à tiroirs", voir:function(){
-          if(J.f("tiroir")) return J.dire("Le tiroir est vide.");
+          if(J.f("tiroir")) return (J.a("badge") || J.f("porte3")) ? J.dire("Le tiroir est vide.") : tiroirOuvert();
           J.grosPlan("Meuble à tiroirs", function(gp){
             var g = gp.c("objets");
             fond(gp, "gp-tiroir");
@@ -610,19 +631,23 @@
               if(code !== "129") return J.essai(false, "Le tiroir reste bloqué.");
               J.essai(true);
               J.set("tiroir");
-              J.prendre("badge");
-              J.fermerGP();
-              J.dire("Le tiroir s'ouvre : le <b>badge</b> du contrôleur est là, sous un carnet à souches. Vous le prenez.", "ok");
+              tiroirOuvert("Le tiroir s'ouvre.");
             });
           });
         } });
+        function tiroirOuvert(msg){
+          grosPlanOuvert("Tiroir ouvert", "gp-tiroir-ouvert", [["Badge", 472, 232, 284, 96]], function(){
+            J.prendre("badge");
+            J.dire("Le <b>badge</b> du contrôleur était là, à moitié sous un carnet à souches. Vous le prenez.", "ok");
+          }, msg);
+        }
         objet(sc, 442, 152, 64, 52, { nom:"Radio", voir:function(){ J.dire("Une vieille radio. Elle ne capte que du grésillement."); } });
         // SOLUTION : 4 200 / (1 100 - 400) = 6 ans ; installation 2026 -> 2032
         objet(sc, 190, 326, 82, 42, { nom:"Devis", voir:function(){ J.zoom("Devis", "<p class='mono'>DEVIS N° 2025-118<br>Remplacement de l'éclairage du train par des LED<br>────────────────<br>Fourniture et pose : <b>4 200 €</b><br><br>Installation réalisée en <b>janvier 2026</b>.</p>"); } });
         objet(sc, 272, 324, 100, 44, { nom:"Facture d'électricité", voir:function(){ J.zoom("Ancienne facture", "<p class='mono'>FACTURE D'ÉLECTRICITÉ 2025<br>Éclairage par tubes fluorescents<br>────────────────<br>Coût annuel : <b>1 100 €</b></p>"); } });
         objet(sc, 372, 324, 110, 44, { nom:"Bilan énergétique", voir:function(){ J.zoom("Bilan énergétique", "<p class='mono'>BILAN APRÈS INSTALLATION DES LED<br>────────────────<br>Coût annuel de l'éclairage avec les LED : <b>400 €</b><br><br>Durée de vie annoncée : 50 000 h.</p>"); } });
         objet(sc, 500, 355, 112, 142, { nom:"Coffre-fort", voir:function(){
-          if(J.f("coffre")) return J.dire("Le coffre est vide.");
+          if(J.f("coffre")) return J.a("lampe") ? J.dire("Le coffre est vide.") : coffreOuvert();
           J.grosPlan("Coffre-fort", function(gp){
             var g = gp.c("objets");
             fond(gp, "gp-coffre");
@@ -630,13 +655,17 @@
             clavier(g, 555, 150, 4, function(code){
               if(code !== "2032") return J.essai(false, "Bip-bip : code refusé.");
               J.essai(true);
-              J.set("coffre"); J.set("fragF");
-              J.prendre("lampe");
-              J.fermerGP();
-              J.dire("La porte du coffre s'ouvre. Dedans : une <b>lampe torche</b> et un nouveau morceau de note : " + fragmentDessin("■", "F") + ". Pas de badge : le contrôleur a dû le ranger ailleurs.", "ok");
+              J.set("coffre");
+              coffreOuvert("Bip ! La porte du coffre s'ouvre.");
             });
           });
         } });
+        function coffreOuvert(msg){
+          grosPlanOuvert("Coffre-fort ouvert", "gp-coffre-ouvert", [["Lampe torche", 270, 212, 156, 70], ["Morceau de papier déchiré", 428, 224, 156, 70]], function(){
+            J.set("fragF"); J.prendre("lampe");
+            J.dire("Vous prenez la <b>lampe torche</b> et un nouveau morceau de note : " + fragmentDessin("■", "F") + ". Pas de badge : le contrôleur a dû le ranger ailleurs.", "ok");
+          }, msg);
+        }
         objet(sc, 554, 390, 42, 38, { nom:"Post-it", voir:function(){ J.zoom("Post-it collé sur le coffre", "<p style='font-size:20px'>Code du coffre :<br><b>l'année où les LED auront été remboursées par les économies d'électricité.</b></p>"); } });
         objet(sc, 804, 222, 38, 72, { nom:"Lecteur de badge", voir:grosPlanBadge, avec:{ badge:function(){ grosPlanBadge(); J.dire("Le lecteur est éteint : il faut d'abord remettre son électronique en place."); } } });
       }
@@ -926,26 +955,18 @@
     if(J.f("porte3")) return J.dire("Le lecteur est allumé, la porte est ouverte.");
     J.grosPlan("Lecteur de badge", function(gp){
       var o = gp.c("objets");
-      o.appendChild(s("rect", { x:20, y:50, width:640, height:240, rx:10, class:"boitier" }));
-      o.appendChild(texte(40, 78, "Carte électronique de la porte", "txt txt-b"));
-      o.appendChild(texte(130, 116, "ACQUÉRIR", "txt-p txt-b", "middle"));
-      o.appendChild(texte(340, 116, "TRAITER", "txt-p txt-b", "middle"));
-      o.appendChild(texte(550, 116, "AGIR", "txt-p txt-b", "middle"));
-      o.appendChild(s("rect", { x:270, y:135, width:140, height:90, rx:6, fill:"#0f4d3a", stroke:"#2f8f6a", "stroke-width":2 }));
-      o.appendChild(texte(340, 176, "Micro-", "txt txt-b", "middle")); o.appendChild(texte(340, 198, "contrôleur", "txt txt-b", "middle"));
-      o.appendChild(s("path", { d:"M220 180 H270 M410 180 H460", class:"fil" }));
+      fond(gp, "gp-badge");
+      pastille(o, 241, 140, 96, "ACQUÉRIR"); pastille(o, 356, 140, 86, "TRAITER"); pastille(o, 473, 140, 70, "AGIR");
       var pl = new Plateau(gp);
-      var zc = pl.zone(40, 150, 180, 60, "capteur");
-      var za = pl.zone(460, 150, 180, 60, "actionneur");
-      o.appendChild(s("rect", { x:720, y:60, width:230, height:230, rx:14, fill:"#1b2633", stroke:"#62c6ff", "stroke-width":3 }));
-      o.appendChild(s("path", { d:"M820 150 a26 26 0 0 1 0 40 M840 136 a46 46 0 0 1 0 68 M860 122 a66 66 0 0 1 0 96", stroke:"#62c6ff", "stroke-width":4, fill:"none" }));
-      o.appendChild(texte(835, 262, "Zone de lecture", "txt-p", "middle"));
-      o.appendChild(texte(30, 318, "Composants démontés", "txt-p"));
+      var zc = pl.zone(174, 176, 134, 50, "capteur");
+      var za = pl.zone(406, 176, 134, 50, "actionneur");
+      pastille(o, 728, 310, 150, "Zone de lecture");
+      pastille(o, 500, 384, 200, "Composants démontés");
       [["bouton", "Bouton-poussoir"], ["ldr", "LDR"], ["pir", "Capteur PIR"], ["temp", "Sonde de temp."], ["rfid", "Lecteur RFID"],
        ["led", "LED"], ["buzzer", "Buzzer"], ["servo", "Servomoteur"], ["moteur", "Moteur"], ["aimant", "Électroaimant"]].forEach(function(c, i){
-        pl.piece(100 + (i % 5) * 165, 360 + Math.floor(i / 5) * 56, c[0], c[1], dessinCarte(c[1], ICONES[c[0]], 156));
+        pl.piece(180 + (i % 5) * 160, 428 + Math.floor(i / 5) * 50, c[0], c[1], dessinCarte(c[1], ICONES[c[0]], 140, 12));
       });
-      o.appendChild(texte(500, 542, "Pour tester : prenez le badge en main, puis cliquez sur la zone de lecture.", "txt-p", "middle"));
+      pastille(o, 500, 540, 560, "Pour tester : prenez le badge en main, puis cliquez sur la zone de lecture.");
       function tester(){
         var cap = pl.valeur(zc), act = pl.valeur(za);
         // SOLUTION : lecteur RFID -> microcontrôleur -> électroaimant
@@ -955,7 +976,7 @@
         pl.fige = true;
         J.reussir(3, "Bip ! Badge reconnu : l'électroaimant relâche la porte du fourgon.");
       }
-      objet(gp, 716, 56, 238, 238, { nom:"Zone de lecture du badge", voir:function(){ J.dire("La zone de lecture attend un badge."); }, avec:{ badge:tester } });
+      objet(gp, 602, 110, 254, 182, { nom:"Zone de lecture du badge", voir:function(){ J.dire("La zone de lecture attend un badge."); }, avec:{ badge:tester } });
     });
   }
 
