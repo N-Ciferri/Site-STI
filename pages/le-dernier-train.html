@@ -793,14 +793,104 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       voir:"<p>Une sonde de température neuve, avec son câble. Elle mesure la température de l'air et transmet la mesure à un régulateur.</p>" },
     fragments:{ nom:"Fragments de note", icone:function(){ return s("g", null, s("path", { d:"M8 8 L30 6 L32 20 L22 22 L24 33 L9 34 Z", fill:"#ece2c8", stroke:"#b9a77f" }), s("path", { d:"M12 14 h12 M12 20 h8", stroke:"#8a7a5a", "stroke-width":2 })); } }
   };
+  /* ---------- Valeurs propres à chaque partie ----------
+     Chaque partie reçoit un numéro (0 à 1023) tiré au hasard au départ. Toutes les réponses
+     (codes, mots, données des calculs…) en découlent : deux groupes voisins n'ont pas les
+     mêmes réponses. Le numéro est affiché dans le carnet d'indices et dans la sauvegarde ;
+     les réponses d'un numéro s'affichent en ajoutant ?prof à l'adresse de la page. */
+  var NB_PARTIES = 1024;
+  function alea(graine){
+    var a = graine >>> 0;
+    return function(){
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function milliers(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+  function virgule(x){ return String(x).replace(".", ","); }
+  function hex2(x){ return ("0" + x.toString(16).toUpperCase()).slice(-2); }
+  var SYMBOLES_PORTES = { "ET":"&", "OU":"≥1", "OU-X":"=1", "NON":"1", "NON-ET":"&" };
+  var MOTS_FRIGO = ["DIODE", "LASER", "ROBOT", "PIXEL", "RADAR", "VOLTS", "TURBO", "CABLE", "OCTET", "WATTS", "JOULE", "ONDES", "CYCLE", "TESLA", "BOSON", "QUARK", "PILES", "SOUDE"];
+  var MOTS_FREIN = ["FREIN", "ARRET", "SABOT", "PATIN", "RAILS", "QUAIS", "WAGON", "TRAIN", "VOIES", "GARES", "CALME", "LIGNE"];
+  var ROUES_TREUIL = [15, 20, 30, 40, 50, 75];
+  function genererPartie(n){
+    var r = alea(Math.imul(n + 1, 2654435761));
+    function ent(a, b){ return a + Math.floor(r() * (b - a + 1)); }
+    function choix(t){ return t[Math.floor(r() * t.length)]; }
+    function melanger(t){ t = t.slice(); for(var i = t.length - 1; i > 0; i--){ var j = Math.floor(r() * (i + 1)), x = t[i]; t[i] = t[j]; t[j] = x; } return t; }
+    var P = { n:n };
+    // voiture 1 : cadenas de la valise (rouge, bleu, vert) et équation du boîtier logique
+    P.valise = [ent(1, 9), ent(1, 9), ent(1, 9)];
+    P.logique = choix([
+      { g1:"OU", g3:"ET", eq:"S = (A OU B) ET (NON C)" },
+      { g1:"OU-X", g3:"ET", eq:"S = (A OU-X B) ET (NON C)" },
+      { g1:"ET", g3:"OU", eq:"S = (A ET B) OU (NON C)" } ]);
+    P.logique.hs = choix(["A", "B"]);
+    P.logique.marche = P.logique.hs === "A" ? "B" : "A";
+    // voiture 2 : mot du réfrigérateur, codes du ticket imprimés dans le désordre
+    P.mot = choix(MOTS_FRIGO);
+    P.ticket = melanger([0, 1, 2, 3, 4]);
+    // voiture 3 : retour sur investissement des LED, programme du tiroir
+    var ans = ent(3, 8), eco = choix([500, 600, 700, 800, 900]), neuf = choix([300, 400, 500]), annee = choix([2025, 2026]);
+    P.coffre = { invest:ans * eco, ancien:neuf + eco, neuf:neuf, eco:eco, ans:ans, annee:annee, code:String(annee + ans) };
+    var t = { depart:ent(15, 80) * 10, fin:choix([5, 6]), reste:choix([1, 0]), plus:choix(["i * i", "3 * i"]), moins:choix(["i", "2 * i"]) };
+    var code = t.depart, etapes = [];
+    for(var i = 1; i < t.fin; i++){
+      if(i % 2 === t.reste) code += t.plus === "i * i" ? i * i : 3 * i;
+      else code -= t.moins === "i" ? i : 2 * i;
+      etapes.push("i = " + i + " (" + (i % 2 ? "impair" : "pair") + ") : " + code);
+    }
+    t.code = String(code); t.etapes = etapes;
+    P.tiroir = t;
+    // voiture 4 : étiquettes des bagages (petite rose, bleue à roulettes, grosse marron), treuil
+    P.caisse = [ent(1, 9), ent(1, 9), ent(1, 9)];
+    var rap = choix([.2, .3, .4, .5, .6, .75, .8]), mot = choix([1000, 1500, 3000]);
+    var paires = [];
+    ROUES_TREUIL.forEach(function(a){ ROUES_TREUIL.forEach(function(b){ if(a < b && Math.abs(a / b - rap) < 1e-9) paires.push([a, b]); }); });
+    P.treuil = { r:rap, moteur:mot, tambour:Math.round(mot * rap), paires:paires };
+    // voiture 5 : température demandée, passerelle
+    P.temp = ent(19, 22);
+    for(var essai = 0; essai < 500; essai++){
+      var F = choix([800, 1000, 1200, 1500]), L = choix([1000, 1200, 1500]), M = F * L / 4;
+      var pool = [];
+      [150, 200, 250, 300].forEach(function(b){ [18, 22, 25, 27, 30, 35, 40, 45].forEach(function(hh){ pool.push([b, hh, M / (b * hh * hh / 6)]); }); });
+      pool = melanger(pool);
+      var bonne = pool.filter(function(p){ return p[2] >= 6 && p[2] <= 9.5; })[0];
+      var mauvaises = pool.filter(function(p){ return p[2] >= 10.6 && p[2] <= 35; }).slice(0, 3);
+      if(bonne && mauvaises.length === 3){
+        P.passerelle = { F:F, L:L, M:M, planches:melanger([bonne].concat(mauvaises)).map(function(p){ return [p[0], p[1]]; }), bonne:[bonne[0], bonne[1]], sigma:bonne[2] };
+        break;
+      }
+    }
+    // voiture 6 : compresseur du frein, mot du frein d'urgence
+    var cas = choix([16, 20]);
+    var P_W = cas === 16 ? ent(25, 35) * 100 : ent(39, 44) * 100;
+    P.disj = { P:P_W, I:P_W / 230, calibre:cas, section:cas === 16 ? "1,5" : "2,5" };
+    P.ordre = melanger(["■", "▲", "●", "◆", "★"]);
+    P.motFinal = choix(MOTS_FREIN);
+    P.lettre = {};
+    P.ordre.forEach(function(sy, k){ P.lettre[sy] = P.motFinal[k]; });
+    return P;
+  }
+  var cachePartie = null;
+  function pt(){
+    var n = etat && typeof etat.partie === "number" ? etat.partie : 0;
+    if(!cachePartie || cachePartie.n !== n) cachePartie = genererPartie(n);
+    return cachePartie;
+  }
+  function tirerPartie(){ return Math.floor(Math.random() * NB_PARTIES); }
+  function frag(sym){ return fragmentDessin(sym, pt().lettre[sym]); }
+
   // SOLUTION (énigme finale) : un fragment par voiture ; l'ordre des symboles est affiché dans la cabine.
   var FRAGMENTS = [
-    { drapeau:"fragE", sym:"●", lettre:"E" },
-    { drapeau:"fragN", sym:"★", lettre:"N" },
-    { drapeau:"fragF", sym:"■", lettre:"F" },
-    { drapeau:"fragR", sym:"▲", lettre:"R" },
-    { drapeau:"fragI", sym:"◆", lettre:"I" } ];
-  var ORDRE_SYMBOLES = ["■", "▲", "●", "◆", "★"];          // → F R E I N
+    { drapeau:"fragE", sym:"●" },
+    { drapeau:"fragN", sym:"★" },
+    { drapeau:"fragF", sym:"■" },
+    { drapeau:"fragR", sym:"▲" },
+    { drapeau:"fragI", sym:"◆" } ];
+  FRAGMENTS.forEach(function(fr){ Object.defineProperty(fr, "lettre", { get:function(){ return pt().lettre[fr.sym]; } }); });
 
   /* ======================================================================
      4. Les voitures
@@ -818,25 +908,26 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       porteFermee:"La porte est verrouillée électriquement. Son boîtier de commande est juste à côté.",
       etapes:[
         { fait:function(){ return J.f("valise") && (J.a("tournevis") || J.f("capot")); }, objectif:"Ouvrir la valise.",
-          indices:["Le cadenas de la valise a trois molettes de couleurs : rouge, bleu, vert. Cherchez des chiffres de ces couleurs dans le compartiment.",
-                   "Rouge : la plaque du compartiment (4). Bleu : l'oreiller (7). Vert : l'étiquette de la bouteille (2). Code : 4-7-2."] },
+          get indices(){ var v = pt().valise; return ["Le cadenas de la valise a trois molettes de couleurs : rouge, bleu, vert. Cherchez des chiffres de ces couleurs dans le compartiment.",
+                   "Rouge : la plaque du compartiment (" + v[0] + "). Bleu : l'oreiller (" + v[1] + "). Vert : l'étiquette de la bouteille (" + v[2] + "). Code : " + v.join("-") + "."]; } },
         { fait:function(){ return J.f("capot"); }, objectif:"Ouvrir le boîtier de commande de la porte.",
           indices:["Le capot du boîtier est vissé : il faut un outil.",
                    "Cliquez sur le tournevis dans l'inventaire pour le prendre en main, puis cliquez sur le boîtier, à droite, à côté de la porte."] },
         { fait:function(){ return J.f("porte1"); }, objectif:"Réparer la logique de commande de la porte.",
-          indices:["La notice donne l'équation : il faut d'abord combiner A et B, inverser C, puis réunir les deux résultats.",
-                   "Case 1 : OU (≥1). Case 2 : NON. Case 3 : ET (&). B est hors service et reste à 0 : pour S = 1, il faut A = 1 et C = 0."] }
+          get indices(){ var L = pt().logique; return ["La notice donne l'équation : il faut d'abord combiner A et B, inverser C, puis réunir les deux résultats.",
+                   "Case 1 : " + L.g1 + " (" + SYMBOLES_PORTES[L.g1] + "). Case 2 : NON. Case 3 : " + L.g3 + " (" + SYMBOLES_PORTES[L.g3] + "). " + L.hs + " est hors service et reste à 0 : pour S = 1, il faut " + (L.g1 === "ET" ? "C = 0" : L.marche + " = 1 et C = 0") + "."]; } }
       ],
       image:"voiture1",
       porte:{ x:808, y:28, w:110, h:510, feu:[845, 43] },
       dessiner:function(sc){
         var o = sc.c("objets");
         // inscriptions ajoutées sur l'illustration
-        o.appendChild(s("text", { x:300, y:386, class:"chiffre-oreiller", "text-anchor":"middle", transform:"rotate(-4 300 376)" }, "7"));
+        var V = pt().valise;
+        o.appendChild(s("text", { x:300, y:386, class:"chiffre-oreiller", "text-anchor":"middle", transform:"rotate(-4 300 376)" }, String(V[1])));
         o.appendChild(s("text", { x:707, y:185, class:"plaque-txt", "text-anchor":"middle", style:"font-size:8px" }, "COMPARTIMENT"));
-        o.appendChild(texte(707, 217, "4", "chiffre-plaque", "middle"));
+        o.appendChild(texte(707, 217, String(V[0]), "chiffre-plaque", "middle"));
         o.appendChild(s("rect", { x:532, y:331, width:18, height:18, rx:2, fill:"#2fbf71", stroke:"#1b4d30" }));
-        o.appendChild(s("text", { x:541, y:345, class:"chiffre-etiquette", "text-anchor":"middle", style:"font-size:13px" }, "2"));
+        o.appendChild(s("text", { x:541, y:345, class:"chiffre-etiquette", "text-anchor":"middle", style:"font-size:13px" }, String(V[2])));
         if(J.a("table")) tampon(sc, 196, 420, 116, 72, 0, 58);
         // valise ouverte
         if(J.f("valise")){
@@ -852,10 +943,10 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
 
         objet(sc, 380, 145, 256, 190, { nom:"Fenêtre", voir:function(){ J.dire("Dehors, la campagne défile dans la nuit. Le train roule beaucoup trop vite."); } });
         objet(sc, 80, 100, 282, 148, { nom:"Couchette du haut", voir:function(){ J.dire("La couchette du haut est vide. Le drap est encore tiède…"); } });
-        objet(sc, 222, 335, 148, 70, { nom:"Oreiller", voir:function(){ J.dire("Un oreiller bleu, brodé d'un grand 7. Drôle de décoration."); } });
+        objet(sc, 222, 335, 148, 70, { nom:"Oreiller", voir:function(){ J.dire("Un oreiller bleu, brodé d'un grand " + V[1] + ". Drôle de décoration."); } });
         if(!J.a("table")) objet(sc, 200, 425, 108, 62, { nom:"Feuille sur la couchette", voir:function(){ J.prendre("table", "Vous ramassez une page de cours arrachée : une table de codes ASCII. Elle pourra servir."); } });
-        objet(sc, 662, 164, 92, 64, { nom:"Plaque du compartiment", voir:function(){ J.dire("Une plaque rouge : « Compartiment 4 »."); } });
-        objet(sc, 522, 300, 38, 66, { nom:"Bouteille", voir:function(){ J.dire("Une bouteille d'eau gazeuse. Sur l'étiquette verte, un gros 2."); } });
+        objet(sc, 662, 164, 92, 64, { nom:"Plaque du compartiment", voir:function(){ J.dire("Une plaque rouge : « Compartiment " + V[0] + " »."); } });
+        objet(sc, 522, 300, 38, 66, { nom:"Bouteille", voir:function(){ J.dire("Une bouteille d'eau gazeuse. Sur l'étiquette verte, un gros " + V[2] + "."); } });
         objet(sc, 562, 400, 145, 135, { nom:"Valise", voir:function(){
           if(J.f("valise")) return (J.a("tournevis") || J.f("capot")) ? J.dire("La valise est vide maintenant.") : valiseOuverte();
           J.grosPlan("Valise", function(gp){
@@ -863,13 +954,13 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
             fond(gp, "gp-valise");
             pastille(g, 500, 186, 190, "Cadenas à 3 chiffres");
             var chiffres = "0123456789".split("");
-            // SOLUTION : rouge 4, bleu 7, vert 2
+            // SOLUTION : chiffres rouge, bleu, vert de la partie (pt().valise)
             var r1 = roue(g, 382, 218, { valeurs:chiffres, couleur:"#9e2b25", nom:"molette rouge" });
             var r2 = roue(g, 472, 218, { valeurs:chiffres, couleur:"#2f6fb0", nom:"molette bleue" });
             var r3 = roue(g, 562, 218, { valeurs:chiffres, couleur:"#2e7d4f", nom:"molette verte" });
             bouton(g, 400, 392, 200, 50, "Ouvrir la valise", function(){
               var code = r1.valeur() + r2.valeur() + r3.valeur();
-              if(code !== "472") return J.essai(false, "Le cadenas ne bouge pas.");
+              if(code !== V.join("")) return J.essai(false, "Le cadenas ne bouge pas.");
               J.essai(true);
               J.set("valise");
               valiseOuverte("Clic ! Le cadenas s'ouvre.");
@@ -879,7 +970,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         function valiseOuverte(msg){
           grosPlanOuvert("Valise ouverte", "gp-valise-ouverte", [["Tournevis", 298, 274, 230, 96], ["Morceau de papier déchiré", 530, 294, 198, 98]], function(){
             J.set("fragE"); J.prendre("tournevis");
-            J.dire("Vous prenez le <b>tournevis</b> et le <b>morceau de papier déchiré</b>, où l'on lit " + fragmentDessin("●", "E") + ". Les deux vont dans l'inventaire.", "ok");
+            J.dire("Vous prenez le <b>tournevis</b> et le <b>morceau de papier déchiré</b>, où l'on lit " + frag("●") + ". Les deux vont dans l'inventaire.", "ok");
           }, msg);
         }
         objet(sc, 922, 196, 62, 84, { nom:"Boîtier de commande de la porte",
@@ -902,8 +993,8 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       porteFermee:"La porte motorisée ne réagit pas : elle n'est plus alimentée. L'armoire électrique est juste à côté.",
       etapes:[
         { fait:function(){ return J.f("frigo") && (J.a("fusible") || J.f("fusiblePose")); }, objectif:"Ouvrir le réfrigérateur.",
-          indices:["Le dernier ticket de la caisse donne le code du cadenas en hexadécimal. Chaque paire de chiffres est le code d'un caractère. La page de cours trouvée dans la voiture 1 donne les codes ASCII.",
-                   "47 = 4 × 16 + 7 = 71, c'est 'G'. 4C = 76 'L', 41 = 65 'A', 43 = 67 'C', 45 = 69 'E'. Code : GLACE."] },
+          get indices(){ var m = pt().mot; return ["Le dernier ticket de la caisse donne le code du cadenas en hexadécimal : chaque nombre est le code d'une lettre, et le rang indique sa place dans le mot. La page de cours trouvée dans la voiture 1 donne les codes ASCII.",
+                   "Dans l'ordre des rangs : " + m.split("").map(function(c){ var x = c.charCodeAt(0); return hex2(x) + " = " + Math.floor(x / 16) + " × 16 + " + (x % 16) + " = " + x + " '" + c + "'"; }).join(" ; ") + ". Code : " + m + "."]; } },
         { fait:function(){ return J.f("fusiblePose"); }, objectif:"Remettre l'armoire électrique en état.",
           indices:["Il manque une pièce dans l'armoire. Elle était rangée au frais…",
                    "Ouvrez l'armoire, prenez le fusible en main (inventaire) et cliquez sur le porte-fusible vide."] },
@@ -927,7 +1018,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         objet(sc, 320, 160, 232, 165, { nom:"Étagères à bouteilles", voir:function(){ J.dire("Des bouteilles et des verres, alignés avec soin. Rien d'utile."); } });
         objet(sc, 522, 120, 154, 82, { nom:"Ardoise du menu", voir:function(){ J.zoom("Menu du bar", "<p class='mono'>Café ……………… 2,00 €<br>Thé ………………… 2,00 €<br>Chocolat chaud … ÉPUISÉ<br>Jambon-beurre … 4,50 €<br>────────────────<br>Les desserts sont au réfrigérateur.<br>Il est fermé au cadenas depuis<br>qu'on nous les vole.</p>"); } });
         objet(sc, 138, 234, 178, 120, { nom:"Caisse enregistreuse", voir:function(){
-          J.zoom("Dernier ticket de la caisse", "<p class='mono'>BAR · TRAIN DE NUIT N° 2026<br>────────────────<br>*** MAINTENANCE ***<br>Nouveau code du cadenas<br>du réfrigérateur :<br><br><b>47 4C 41 43 45</b><br><br>(un octet par caractère,<br>écrit en hexadécimal)<br>────────────────<br>Merci de votre visite</p>");
+          J.zoom("Dernier ticket de la caisse", "<p class='mono'>BAR · TRAIN DE NUIT N° 2026<br>────────────────<br>*** MAINTENANCE ***<br>Nouveau code du cadenas<br>du réfrigérateur :<br><br>" + pt().ticket.map(function(k){ return "lettre n° " + (k + 1) + " ..... <b>" + hex2(pt().mot.charCodeAt(k)) + "</b>"; }).join("<br>") + "<br><br>(un octet par lettre, écrit en<br>hexadécimal ; imprimé dans le<br>désordre : suivez les numéros)<br>────────────────<br>Merci de votre visite</p>");
         } });
         objet(sc, 810, 230, 28, 52, { nom:"Bouton de la porte", voir:function(){ J.dire("Le bouton d'ouverture de la porte. Sans courant, il ne fait rien."); } });
         objet(sc, 552, 210, 132, 235, { nom:"Réfrigérateur", voir:function(){
@@ -941,8 +1032,8 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
             pastille(g, 500, 474, 180, "Cadenas à 5 lettres");
             bouton(g, 400, 496, 200, 46, "Ouvrir", function(){
               var mot = roues.map(function(r){ return r.valeur(); }).join("");
-              // SOLUTION : 47 4C 41 43 45 = 71 76 65 67 69 = GLACE
-              if(mot !== "GLACE") return J.essai(false, "Le cadenas reste fermé.");
+              // SOLUTION : mot de la partie (pt().mot), codes ASCII en hexadécimal sur le ticket
+              if(mot !== pt().mot) return J.essai(false, "Le cadenas reste fermé.");
               J.essai(true);
               J.set("frigo");
               frigoOuvert("Le cadenas s'ouvre, les portes du réfrigérateur aussi.");
@@ -952,7 +1043,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         function frigoOuvert(msg){
           grosPlanOuvert("Réfrigérateur ouvert", "gp-frigo-ouvert", [["Fusible", 432, 236, 64, 48], ["Morceau de papier déchiré", 496, 242, 70, 46]], function(){
             J.set("fragN"); J.prendre("fusible");
-            J.dire("Entre deux yaourts : un <b>fusible</b> étiqueté « Armoire de la porte, voiture 2 », et un papier déchiré : " + fragmentDessin("★", "N") + ". Vous prenez les deux.", "ok");
+            J.dire("Entre deux yaourts : un <b>fusible</b> étiqueté « Armoire de la porte, voiture 2 », et un papier déchiré : " + frag("★") + ". Vous prenez les deux.", "ok");
           }, msg);
         }
         objet(sc, 686, 184, 102, 148, { nom:"Armoire électrique", voir:grosPlanArmoire, avec:{ fusible:function(){ grosPlanArmoire(); J.dire("L'armoire est ouverte : prenez de nouveau le fusible en main et cliquez sur le porte-fusible vide."); } } });
@@ -966,11 +1057,11 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       porteFermee:"La porte est maintenue fermée par une ventouse magnétique. Le lecteur de badge, à côté, est éteint.",
       etapes:[
         { fait:function(){ return J.f("coffre") && J.a("lampe"); }, objectif:"Ouvrir le coffre-fort.",
-          indices:["Le post-it du coffre parle de l'année où les LED seront remboursées. Il faut le temps de retour sur investissement : coût de l'investissement ÷ économie réalisée chaque année.",
-                   "Économie : 1 100 − 400 = 700 € par an. 4 200 ÷ 700 = 6 ans. Installées en janvier 2026 : remboursées en 2032."] },
+          get indices(){ var c = pt().coffre; return ["Le post-it du coffre parle de l'année où les LED seront remboursées. Il faut le temps de retour sur investissement : coût de l'investissement ÷ économie réalisée chaque année.",
+                   "Économie : " + milliers(c.ancien) + " − " + milliers(c.neuf) + " = " + milliers(c.eco) + " € par an. " + milliers(c.invest) + " ÷ " + milliers(c.eco) + " = " + c.ans + " ans. Installées en janvier " + c.annee + " : remboursées en " + c.code + "."]; } },
         { fait:function(){ return (J.f("tiroir") && J.a("badge")) || J.f("porte3"); }, objectif:"Ouvrir le petit meuble à tiroirs du bureau.",
-          indices:["Le pense-bête du contrôleur, au mur, est un programme Python : exécutez-le à la main en notant la valeur de code à chaque tour de boucle. Attention, range(1, 6) donne i = 1, 2, 3, 4, 5.",
-                   "Départ 100. i = 1 (impair) : 101. i = 2 (pair) : 99. i = 3 : 108. i = 4 : 104. i = 5 : 129. Code : 1-2-9."] },
+          get indices(){ var t = pt().tiroir; return ["Le pense-bête du contrôleur, au mur, est un programme Python : exécutez-le à la main en notant la valeur de code à chaque tour de boucle. Attention, range(1, " + t.fin + ") donne i = " + [1, 2, 3, 4, 5].slice(0, t.fin - 1).join(", ") + ".",
+                   "Départ " + t.depart + ". " + t.etapes.join(". ") + ". Code : " + t.code.split("").join("-") + "."]; } },
         { fait:function(){ return J.f("porte3"); }, objectif:"Remettre le lecteur de badge en service et ouvrir la porte.",
           indices:["La chaîne d'information doit acquérir l'identifiant du badge (capteur), le traiter (microcontrôleur), puis agir sur la ventouse magnétique qui tient la porte (actionneur).",
                    "Capteur : lecteur RFID. Actionneur : électroaimant. Ensuite, prenez le badge en main et cliquez sur la zone de lecture."] }
@@ -993,8 +1084,9 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
 
         objet(sc, 552, 160, 200, 145, { nom:"Affiche : composition du train", voir:function(){ J.zoom("Composition du train de nuit", "<p class='mono'>1 · Couchettes<br>2 · Bar<br>3 · Service, bureau du contrôleur ← vous êtes ici<br>4 · Fourgon à bagages<br>5 · Couchettes<br>6 · Locomotive (cabine de conduite)</p>"); } });
         objet(sc, 25, 135, 180, 270, { nom:"Veste du contrôleur", voir:function(){ J.dire("La veste et la casquette du contrôleur. Dans les poches : un stylo et un vieux ticket de métro. Rien d'utile."); } });
-        // SOLUTION (tiroir) : 100 +1 -2 +9 -4 +25 = 129
-        objet(sc, 150, 226, 270, 84, { nom:"Notes au mur", voir:function(){ J.zoom("Pense-bête du contrôleur", "<p>Au milieu des horaires et des consignes, une feuille épinglée :</p><pre class='mono code'># code du tiroir du bureau\n# (pour ne plus l'oublier)\ncode = 100\nfor i in range(1, 6):\n    if i % 2 == 1:\n        code = code + i * i\n    else:\n        code = code - i\nprint(code)</pre>"); } });
+        // SOLUTION (tiroir) : programme de la partie exécuté à la main (pt().tiroir)
+        var T = pt().tiroir, C = pt().coffre;
+        objet(sc, 150, 226, 270, 84, { nom:"Notes au mur", voir:function(){ J.zoom("Pense-bête du contrôleur", "<p>Au milieu des horaires et des consignes, une feuille épinglée :</p><pre class='mono code'># code du tiroir du bureau\n# (pour ne plus l'oublier)\ncode = " + T.depart + "\nfor i in range(1, " + T.fin + "):\n    if i % 2 == " + T.reste + ":\n        code = code + " + T.plus + "\n    else:\n        code = code - " + T.moins + "\nprint(code)</pre>"); } });
         objet(sc, 424, 284, 66, 40, { nom:"Meuble à tiroirs", voir:function(){
           if(J.f("tiroir")) return (J.a("badge") || J.f("porte3")) ? J.dire("Le tiroir est vide.") : tiroirOuvert();
           J.grosPlan("Meuble à tiroirs", function(gp){
@@ -1004,7 +1096,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
             var r = [0, 1, 2].map(function(k){ return roue(g, 437 + k * 44, 219, { valeurs:chiffres, largeur:38, nom:"chiffre " + (k + 1) + " du tiroir" }); });
             bouton(g, 390, 400, 220, 50, "Ouvrir le tiroir", function(){
               var code = r.map(function(x){ return x.valeur(); }).join("");
-              if(code !== "129") return J.essai(false, "Le tiroir reste bloqué.");
+              if(code !== T.code) return J.essai(false, "Le tiroir reste bloqué.");
               J.essai(true);
               J.set("tiroir");
               tiroirOuvert("Le tiroir s'ouvre.");
@@ -1018,10 +1110,10 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
           }, msg);
         }
         objet(sc, 442, 152, 64, 52, { nom:"Radio", voir:function(){ J.dire("Une vieille radio. Elle ne capte que du grésillement."); } });
-        // SOLUTION : 4 200 / (1 100 - 400) = 6 ans ; installation 2026 -> 2032
-        objet(sc, 190, 326, 82, 42, { nom:"Devis", voir:function(){ J.zoom("Devis", "<p class='mono'>DEVIS N° 2025-118<br>Remplacement de l'éclairage du train par des LED<br>────────────────<br>Fourniture et pose : <b>4 200 €</b><br><br>Installation réalisée en <b>janvier 2026</b>.</p>"); } });
-        objet(sc, 272, 324, 100, 44, { nom:"Facture d'électricité", voir:function(){ J.zoom("Ancienne facture", "<p class='mono'>FACTURE D'ÉLECTRICITÉ 2025<br>Éclairage par tubes fluorescents<br>────────────────<br>Coût annuel : <b>1 100 €</b></p>"); } });
-        objet(sc, 372, 324, 110, 44, { nom:"Bilan énergétique", voir:function(){ J.zoom("Bilan énergétique", "<p class='mono'>BILAN APRÈS INSTALLATION DES LED<br>────────────────<br>Coût annuel de l'éclairage avec les LED : <b>400 €</b><br><br>Durée de vie annoncée : 50 000 h.</p>"); } });
+        // SOLUTION (coffre) : année d'installation + investissement ÷ (ancien coût − nouveau coût) (pt().coffre)
+        objet(sc, 190, 326, 82, 42, { nom:"Devis", voir:function(){ J.zoom("Devis", "<p class='mono'>DEVIS N° " + (C.annee - 1) + "-118<br>Remplacement de l'éclairage du train par des LED<br>────────────────<br>Fourniture et pose : <b>" + milliers(C.invest) + " €</b><br><br>Installation réalisée en <b>janvier " + C.annee + "</b>.</p>"); } });
+        objet(sc, 272, 324, 100, 44, { nom:"Facture d'électricité", voir:function(){ J.zoom("Ancienne facture", "<p class='mono'>FACTURE D'ÉLECTRICITÉ " + (C.annee - 1) + "<br>Éclairage par tubes fluorescents<br>────────────────<br>Coût annuel : <b>" + milliers(C.ancien) + " €</b></p>"); } });
+        objet(sc, 372, 324, 110, 44, { nom:"Bilan énergétique", voir:function(){ J.zoom("Bilan énergétique", "<p class='mono'>BILAN APRÈS INSTALLATION DES LED<br>────────────────<br>Coût annuel de l'éclairage avec les LED : <b>" + milliers(C.neuf) + " €</b><br><br>Durée de vie annoncée : 50 000 h.</p>"); } });
         objet(sc, 500, 355, 112, 142, { nom:"Coffre-fort", voir:function(){
           if(J.f("coffre")) return J.a("lampe") ? J.dire("Le coffre est vide.") : coffreOuvert();
           J.grosPlan("Coffre-fort", function(gp){
@@ -1029,7 +1121,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
             fond(gp, "gp-coffre");
             pastille(g, 663, 124, 170, "Code à 4 chiffres");
             clavier(g, 555, 150, 4, function(code){
-              if(code !== "2032") return J.essai(false, "Bip-bip : code refusé.");
+              if(code !== C.code) return J.essai(false, "Bip-bip : code refusé.");
               J.essai(true);
               J.set("coffre");
               coffreOuvert("Bip ! La porte du coffre s'ouvre.");
@@ -1039,7 +1131,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         function coffreOuvert(msg){
           grosPlanOuvert("Coffre-fort ouvert", "gp-coffre-ouvert", [["Lampe torche", 270, 212, 156, 70], ["Morceau de papier déchiré", 428, 224, 156, 70]], function(){
             J.set("fragF"); J.prendre("lampe");
-            J.dire("Vous prenez la <b>lampe torche</b> et un nouveau morceau de note : " + fragmentDessin("■", "F") + ". Pas de badge : le contrôleur a dû le ranger ailleurs.", "ok");
+            J.dire("Vous prenez la <b>lampe torche</b> et un nouveau morceau de note : " + frag("■") + ". Pas de badge : le contrôleur a dû le ranger ailleurs.", "ok");
           }, msg);
         }
         objet(sc, 554, 390, 42, 38, { nom:"Post-it", voir:function(){ J.zoom("Post-it collé sur le coffre", "<p style='font-size:20px'>Code du coffre :<br><b>l'année où les LED auront été remboursées par les économies d'électricité.</b></p>"); } });
@@ -1055,11 +1147,11 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       sombre:true,
       etapes:[
         { fait:function(){ return J.f("caisse") || J.f("porte4"); }, objectif:"Ouvrir la caisse de pièces.",
-          indices:["Le cadenas de la caisse parle des étiquettes rouges accrochées aux bagages : balayez le tas de valises avec la lampe.",
-                   "Petite valise rose : 8. Valise à roulettes bleue : 3. Grosse valise marron : 5. Du plus petit au plus grand : 8-3-5."] },
+          get indices(){ var c = pt().caisse; return ["Le cadenas de la caisse parle des étiquettes rouges accrochées aux bagages : balayez le tas de valises avec la lampe.",
+                   "Petite valise rose : " + c[0] + ". Valise à roulettes bleue : " + c[1] + ". Grosse valise marron : " + c[2] + ". Du plus petit au plus grand : " + c.join("-") + "."]; } },
         { fait:function(){ return J.f("porte4"); }, objectif:"Faire fonctionner le treuil du rideau.",
-          indices:["Les plaques du moteur et du tambour donnent les vitesses. Pour un engrenage : N sortie = N entrée × (Z menant ÷ Z mené).",
-                   "Il faut 600 = 1 500 × Z menant ÷ Z mené, donc r = 600 ÷ 1 500 = 0,4 (à noter dans le champ du réducteur) et Z menant ÷ Z mené = 2 ÷ 5. Par exemple : roue de 20 dents sur le moteur, roue de 50 dents sur le tambour."] },
+          get indices(){ var t = pt().treuil; return ["Les plaques du moteur et du tambour donnent les vitesses. Pour un engrenage : N sortie = N entrée × (Z menant ÷ Z mené).",
+                   "Il faut " + milliers(t.tambour) + " = " + milliers(t.moteur) + " × Z menant ÷ Z mené, donc r = " + milliers(t.tambour) + " ÷ " + milliers(t.moteur) + " = " + virgule(t.r) + " (à noter dans le champ du réducteur), et Z menant ÷ Z mené doit valoir " + virgule(t.r) + ". Par exemple : roue de " + t.paires[0][0] + " dents sur le moteur, roue de " + t.paires[0][1] + " dents sur le tambour."]; } },
         { fait:function(){ return J.a("sonde") || J.f("sondePosee"); }, objectif:"Fouiller les bagages.",
           indices:["Une des valises est éventrée : regardez de près.", "La valise ouverte, en bas à gauche, contient une sonde de température : elle servira plus loin."] },
         { fait:function(){ return J.f("fragR"); }, objectif:"Inspecter les parois du fourgon.",
@@ -1069,15 +1161,16 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       porte:{ x:802, y:150, w:146, h:358, feu:[968, 252] },
       dessiner:function(sc){
         var o = sc.c("objets");
-        o.appendChild(texte(124, 276, "▲ R", "craie-grande", "middle"));
+        o.appendChild(texte(124, 276, "▲ " + pt().lettre["▲"], "craie-grande", "middle"));
         if(!J.a("sonde") && !J.f("sondePosee")){
           o.appendChild(s("path", { d:"M290 486 q-30 20 -70 6", stroke:"#20252b", "stroke-width":3, fill:"none" }));
           o.appendChild(s("rect", { x:286, y:446, width:7, height:38, rx:3, fill:"#e6edf3", stroke:"#59636f" }));
           o.appendChild(s("circle", { cx:289.5, cy:487, r:6, fill:"#ff6359" }));
         }
         if(J.f("porte4")) o.appendChild(s("circle", { cx:704, cy:404, r:8, fill:"#45d98f" }));
-        // étiquettes rouges des bagages (SOLUTION caisse : 8 3 5, du plus petit au plus grand)
-        [[336, 318, "8", -8], [366, 372, "3", 6], [104, 432, "5", -4]].forEach(function(e){
+        // étiquettes rouges des bagages (SOLUTION caisse : pt().caisse, du plus petit au plus grand)
+        var K = pt().caisse.map(String), TR = pt().treuil;
+        [[336, 318, K[0], -8], [366, 372, K[1], 6], [104, 432, K[2], -4]].forEach(function(e){
           o.appendChild(s("g", { transform:"rotate(" + e[3] + " " + e[0] + " " + e[1] + ")" },
             s("rect", { x:e[0] - 9, y:e[1] - 12, width:18, height:24, rx:3, fill:"#b3261e", stroke:"#5e1612" }),
             s("circle", { cx:e[0], cy:e[1] - 7, r:2, fill:"#2a0d0a" }),
@@ -1089,9 +1182,9 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         }
 
         objet(sc, 72, 220, 104, 90, { nom:"Marque à la craie", voir:function(){
-          if(J.f("fragR")) return J.dire("La marque à la craie : " + fragmentDessin("▲", "R") + ". Vous l'avez déjà notée.");
+          if(J.f("fragR")) return J.dire("La marque à la craie : " + frag("▲") + ". Vous l'avez déjà notée.");
           J.set("fragR");
-          J.dire("À la craie, sur la paroi : " + fragmentDessin("▲", "R") + ". Le même genre de marque que sur les papiers déchirés. Vous la notez avec les autres fragments.", "ok");
+          J.dire("À la craie, sur la paroi : " + frag("▲") + ". Le même genre de marque que sur les papiers déchirés. Vous la notez avec les autres fragments.", "ok");
         } });
         objet(sc, 90, 272, 272, 122, { nom:"Tas de valises", voir:function(){ J.dire("Des valises fermées, étiquetées « Vacances ». Rien à en tirer."); } });
         objet(sc, 156, 396, 188, 136, { nom:"Valise éventrée", voir:function(){
@@ -1110,7 +1203,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
             var r = [0, 1, 2].map(function(k){ return roue(g, 445 + k * 38, 309, { valeurs:chiffres, largeur:32, nom:"chiffre " + (k + 1) + " de la caisse" }); });
             bouton(g, 390, 470, 220, 50, "Ouvrir la caisse", function(){
               var code = r.map(function(x){ return x.valeur(); }).join("");
-              if(code !== "835") return J.essai(false, "Le cadenas ne cède pas.");
+              if(code !== K.join("")) return J.essai(false, "Le cadenas ne cède pas.");
               J.essai(true);
               J.set("caisse");
               J.fermerGP();
@@ -1120,10 +1213,10 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         } });
         objet(sc, 544, 350, 240, 104, { nom:"Treuil du rideau", voir:grosPlanTreuil });
         [[324, 302, "petite valise rose"], [352, 358, "valise à roulettes bleue"], [90, 416, "grosse valise marron"]].forEach(function(e, k){
-          objet(sc, e[0], e[1], 28, 32, { nom:"Étiquette rouge " + (k + 1), voir:function(){ J.dire("Une étiquette à bagage rouge, accrochée à la " + e[2] + ". Un seul chiffre y est écrit : <b>" + "835"[k] + "</b>."); } });
+          objet(sc, e[0], e[1], 28, 32, { nom:"Étiquette rouge " + (k + 1), voir:function(){ J.dire("Une étiquette à bagage rouge, accrochée à la " + e[2] + ". Un seul chiffre y est écrit : <b>" + K[k] + "</b>."); } });
         });
-        objet(sc, 580, 396, 44, 32, { nom:"Plaque du moteur", voir:function(){ J.zoom("Plaque du moteur du treuil", "<p class='mono'>MOTEUR ASYNCHRONE<br>────────────────<br>230 V · 0,55 kW<br>Vitesse : <b>1 500 tr/min</b></p>"); } });
-        objet(sc, 690, 436, 84, 24, { nom:"Plaque du tambour", voir:function(){ J.zoom("Plaque du tambour", "<p class='mono'>TAMBOUR D'ENROULEMENT DU RIDEAU<br>────────────────<br>Vitesse nominale : <b>600 tr/min</b><br>Toute autre vitesse déclenche la sécurité.<br><br>Réducteur : une roue dentée sur l'arbre du moteur,<br>une roue dentée sur l'arbre du tambour.</p>"); } });
+        objet(sc, 580, 396, 44, 32, { nom:"Plaque du moteur", voir:function(){ J.zoom("Plaque du moteur du treuil", "<p class='mono'>MOTEUR ASYNCHRONE<br>────────────────<br>230 V · 0,55 kW<br>Vitesse : <b>" + milliers(TR.moteur) + " tr/min</b></p>"); } });
+        objet(sc, 690, 436, 84, 24, { nom:"Plaque du tambour", voir:function(){ J.zoom("Plaque du tambour", "<p class='mono'>TAMBOUR D'ENROULEMENT DU RIDEAU<br>────────────────<br>Vitesse nominale : <b>" + milliers(TR.tambour) + " tr/min</b><br>Toute autre vitesse déclenche la sécurité.<br><br>Réducteur : une roue dentée sur l'arbre du moteur,<br>une roue dentée sur l'arbre du tambour.</p>"); } });
       }
     },
 
@@ -1137,13 +1230,13 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       },
       etapes:[
         { fait:function(){ return J.f("degel") || J.f("porte5"); }, objectif:"Remettre le chauffage en route.",
-          indices:["Il manque l'élément qui mesure la température : il en traînait un dans les bagages de la voiture 4. Avec une hystérésis, le chauffage s'allume au seuil bas et s'éteint au seuil haut.",
-                   "Posez la sonde dans le schéma de régulation, réglez les seuils à 19 °C et 21 °C (20 °C ± 1 °C) et passez en boucle fermée."] },
+          get indices(){ var T = pt().temp; return ["Il manque l'élément qui mesure la température : il en traînait un dans les bagages de la voiture 4. Avec une hystérésis, le chauffage s'allume au seuil bas et s'éteint au seuil haut.",
+                   "Posez la sonde dans le schéma de régulation, réglez les seuils à " + (T - 1) + " °C et " + (T + 1) + " °C (" + T + " °C ± 1 °C) et passez en boucle fermée."]; } },
         { fait:function(){ return J.f("fragI"); }, objectif:"Regarder ce que le dégel a révélé.",
           indices:["Le givre a fondu sur les vitres.", "Cliquez sur la vitre du fond, entre les sièges."] },
         { fait:function(){ return J.f("porte5"); }, objectif:"Réparer la passerelle vers la locomotive.",
-          indices:["Cliquez sur la porte. La planche repose sur deux appuis avec la charge au milieu : M max = F × L ÷ 4, puis σ = M ÷ (I/v) avec I/v = b × h² ÷ 6. Comparez à 10 MPa, en travaillant en N et en mm (1 MPa = 1 N/mm²).",
-                   "M = 1 000 × 1 200 ÷ 4 = 300 000 N·mm. Planche 200 × 35 : I/v = 200 × 35² ÷ 6 ≈ 40 833 mm³, σ ≈ 7,3 MPa ≤ 10 MPa. Toutes les autres dépassent 10 MPa."] }
+          get indices(){ var q = pt().passerelle, b = q.bonne; return ["Cliquez sur la porte. La planche repose sur deux appuis avec la charge au milieu : M max = F × L ÷ 4, puis σ = M ÷ (I/v) avec I/v = b × h² ÷ 6. Comparez à 10 MPa, en travaillant en N et en mm (1 MPa = 1 N/mm²).",
+                   "M = " + milliers(q.F) + " × " + milliers(q.L) + " ÷ 4 = " + milliers(q.M) + " N·mm. Planche " + b[0] + " × " + b[1] + " : I/v = " + b[0] + " × " + b[1] + "² ÷ 6 ≈ " + milliers(Math.round(b[0] * b[1] * b[1] / 6)) + " mm³, σ ≈ " + format1(q.sigma) + " MPa ≤ 10 MPa. Toutes les autres dépassent 10 MPa."]; } }
       ],
       image:"voiture5",
       porte:{ x:902, y:12, w:98, h:528, feu:[952, 28] },
@@ -1153,17 +1246,17 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
           // dégel : les vitres redeviennent transparentes
           o.appendChild(s("rect", { x:6, y:44, width:194, height:392, rx:22, fill:"#0d1a2e", opacity:.72 }));
           o.appendChild(s("rect", { x:554, y:186, width:170, height:146, rx:16, fill:"#0d1a2e", opacity:.82 }));
-          o.appendChild(texte(639, 276, "◆ I", "buee", "middle"));
+          o.appendChild(texte(639, 276, "◆ " + pt().lettre["◆"], "buee", "middle"));
         }
         o.appendChild(s("rect", { x:495, y:213, width:22, height:13, rx:2, fill:"#0b1a10" }));
-        o.appendChild(s("text", { x:506, y:223.5, class:"lcd-mini", "text-anchor":"middle", style:"font-size:9.5px" }, chaud ? "20°" : "6°"));
+        o.appendChild(s("text", { x:506, y:223.5, class:"lcd-mini", "text-anchor":"middle", style:"font-size:9.5px" }, chaud ? pt().temp + "°" : "6°"));
 
-        objet(sc, 398, 444, 74, 48, { nom:"Note sur le siège", voir:function(){ J.zoom("Note des voyageurs", "<p style='font-size:19px'>« Il fait 6 °C ici ! On voudrait <b>20 °C</b>, à <b>1 °C près</b>.<br>Et pas un chauffage qui claque toutes les trente secondes, merci. »</p><p>— les voyageurs de la voiture 5 (partis se réchauffer au bar)</p>"); } });
+        objet(sc, 398, 444, 74, 48, { nom:"Note sur le siège", voir:function(){ J.zoom("Note des voyageurs", "<p style='font-size:19px'>« Il fait 6 °C ici ! On voudrait <b>" + pt().temp + " °C</b>, à <b>1 °C près</b>.<br>Et pas un chauffage qui claque toutes les trente secondes, merci. »</p><p>— les voyageurs de la voiture 5 (partis se réchauffer au bar)</p>"); } });
         objet(sc, 650, 395, 146, 110, { nom:"Couvertures", voir:function(){ J.dire("Une couverture abandonnée. Elle ne suffira pas à dégeler la serrure."); } });
         objet(sc, 0, 40, 206, 400, { nom:chaud ? "Vitre de gauche" : "Vitre givrée", voir:function(){ J.dire(chaud ? "La vitre est dégagée. Dehors, la neige tombe sur la campagne." : "La vitre est couverte d'une épaisse couche de givre."); } });
         if(chaud) objet(sc, 550, 182, 178, 154, { nom:"Vitre désembuée", voir:function(){
-          if(!J.f("fragI")){ J.set("fragI"); return J.dire("Sur la vitre désembuée, quelqu'un a tracé du doigt : " + fragmentDessin("◆", "I") + ". Vous l'ajoutez à vos fragments.", "ok"); }
-          J.dire("Sur la vitre : " + fragmentDessin("◆", "I") + ". Déjà noté.");
+          if(!J.f("fragI")){ J.set("fragI"); return J.dire("Sur la vitre désembuée, quelqu'un a tracé du doigt : " + frag("◆") + ". Vous l'ajoutez à vos fragments.", "ok"); }
+          J.dire("Sur la vitre : " + frag("◆") + ". Déjà noté.");
         } });
         else objet(sc, 550, 182, 178, 154, { nom:"Vitre givrée du fond", voir:function(){ J.dire("La vitre est couverte d'une épaisse couche de givre. On devine des traces dessous…"); } });
         objet(sc, 476, 194, 58, 68, { nom:"Thermostat", voir:grosPlanThermostat, avec:{ sonde:function(){ grosPlanThermostat(); J.dire("Le thermostat est ouvert : prenez de nouveau la sonde en main et cliquez sur l'emplacement vide du schéma."); } } });
@@ -1176,11 +1269,11 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       intro:"La cabine de conduite est vide. Par le pare-brise, la voie défile dans la nuit. Au loin, les lumières de la gare de Vacances… et juste après, un signal rouge : la voie fermée. Le frein d'urgence est verrouillé par un code, et l'aiguille de son manomètre est à zéro.",
       etapes:[
         { fait:function(){ return J.f("compresseur") || J.f("frein"); }, objectif:"Remettre en marche le compresseur d'air du frein.",
-          indices:["Le compresseur consomme P = U × I. Le calibre du disjoncteur doit être au moins égal au courant consommé, sans dépasser le courant que le câble supporte.",
-                   "I = 3 200 ÷ 230 ≈ 13,9 A. Câble de 1,5 mm² : 16 A au maximum. Seul le calibre 16 A convient."] },
+          get indices(){ var d = pt().disj; return ["Le compresseur consomme P = U × I. Le calibre du disjoncteur doit être au moins égal au courant consommé, sans dépasser le courant que le câble supporte.",
+                   "I = " + milliers(d.P) + " ÷ 230 ≈ " + format1(d.I) + " A. Câble de " + d.section + " mm² : " + d.calibre + " A au maximum. Seul le calibre " + d.calibre + " A convient."]; } },
         { fait:function(){ return J.f("frein"); }, objectif:"Déverrouiller et tirer le frein d'urgence.",
-          indices:["Chaque voiture cachait un fragment de note : un symbole et une lettre. Le panneau du frein donne l'ordre des symboles. S'il vous en manque, retournez fouiller (valise, réfrigérateur, coffre, paroi du fourgon, vitre givrée).",
-                   "Dans l'ordre ■ ▲ ● ◆ ★ : F, R, E, I, N. Le mot est FREIN."] }
+          get indices(){ var q = pt(); return ["Chaque voiture cachait un fragment de note : un symbole et une lettre. Le panneau du frein donne l'ordre des symboles. S'il vous en manque, retournez fouiller (valise, réfrigérateur, coffre, paroi du fourgon, vitre givrée).",
+                   "Dans l'ordre " + q.ordre.join(" ") + " : " + q.motFinal.split("").join(", ") + ". Le mot est " + q.motFinal + "."]; } }
       ],
       image:"cabine",
       dessiner:function(sc){
@@ -1214,7 +1307,8 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       var o = gp.c("objets");
       fond(gp, "gp-logique");
       // notice scotchée dans le boîtier
-      [["NOTICE DE CÂBLAGE", 142, 12, 700], ["S = (A OU B) ET (NON C)", 170, 11.5, 700], ["S = 1 : ouverture", 192, 11]].forEach(function(l){
+      var LG = pt().logique;
+      [["NOTICE DE CÂBLAGE", 142, 12, 700], [LG.eq, 170, 11.5, 700], ["S = 1 : ouverture", 192, 11]].forEach(function(l){
         o.appendChild(s("text", { x:661, y:l[1], class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + l[2] + "px;font-weight:" + (l[3] || 400) }, l[0]));
       });
       // câblage sur la carte verte
@@ -1229,10 +1323,11 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         o.appendChild(texte(240, e[1] + 38, e[0], "txt txt-b", "middle"));
         inter[e[0]] = interrupteur(o, 268, e[1], e[0]);
       });
-      o.appendChild(s("rect", { x:306, y:250, width:42, height:18, rx:2, fill:"#e8d36a", transform:"rotate(-8 327 259)" }));
-      o.appendChild(texte(327, 264, "HS", "etiq-txt", "middle"));
-      pastille(o, 682, 322, 190, "Capteur B hors service :");
-      pastille(o, 682, 348, 190, "laisser l'interrupteur B à 0");
+      var yHS = LG.hs === "A" ? 168 : 250;
+      o.appendChild(s("rect", { x:306, y:yHS, width:42, height:18, rx:2, fill:"#e8d36a", transform:"rotate(-8 327 " + (yHS + 9) + ")" }));
+      o.appendChild(texte(327, yHS + 14, "HS", "etiq-txt", "middle"));
+      pastille(o, 682, 322, 190, "Capteur " + LG.hs + " hors service :");
+      pastille(o, 682, 348, 190, "laisser l'interrupteur " + LG.hs + " à 0");
       var lampe = s("circle", { cx:610, cy:246, r:16, class:"lampe" });
       o.appendChild(lampe); o.appendChild(texte(610, 284, "S", "txt txt-b", "middle"));
       var pl = new Plateau(gp);
@@ -1267,9 +1362,9 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
           fils[k].forEach(function(p){ p.classList.toggle("on", !!val); });
         });
         lampe.setAttribute("class", "lampe " + (S ? "on" : "rouge"));
-        // SOLUTION : portes OU / NON / ET, puis A = 1, B = 0, C = 0
-        if(!(g1 === "OU" && g2 === "NON" && g3 === "ET")) return J.essai(false, "Le boîtier ne réalise pas l'équation de la notice : la porte ne réagit pas comme prévu.");
-        if(B === 1) return J.essai(false, "Le capteur B est hors service : son interrupteur doit rester à 0.");
+        // SOLUTION : portes de l'équation de la partie (pt().logique), capteur hors service à 0, puis S = 1
+        if(!(g1 === LG.g1 && g2 === "NON" && g3 === LG.g3)) return J.essai(false, "Le boîtier ne réalise pas l'équation de la notice : la porte ne réagit pas comme prévu.");
+        if(inter[LG.hs].val === 1) return J.essai(false, "Le capteur " + LG.hs + " est hors service : son interrupteur doit rester à 0.");
         if(!S) return J.essai(false, "Le câblage semble bon, mais la sortie S vaut 0 : la porte reste fermée.");
         pl.fige = true;
         J.reussir(1, "S = 1 : la gâche claque, la porte vers la voiture 2 s'ouvre.");
@@ -1389,23 +1484,25 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         if(!za || !zb) return J.essai(false, "Il faut une roue dentée sur chaque arbre.", true);
         var r = champR.valeur();
         if(isNaN(r)) return J.essai(false, "Notez d'abord le rapport de réduction que vous avez calculé.", true);
-        if(Math.abs(r - .4) > .005) return J.essai(false, "Le rapport de réduction noté est faux : comparez la vitesse demandée au tambour et celle du moteur.");
-        var n = Math.round(1500 * za / zb);
+        var TR = pt().treuil;
+        if(Math.abs(r - TR.r) > .005) return J.essai(false, "Le rapport de réduction noté est faux : comparez la vitesse demandée au tambour et celle du moteur.");
+        var n = Math.round(TR.moteur * za / zb);
         roues.forEach(function(r){ if(r.p.zone) r.t.classList.add("marche"); });
-        // SOLUTION : Z menant / Z mené = 600 / 1500 = 2/5 (20 et 50, ou 30 et 75)
-        if(n !== 600){
+        // SOLUTION : Z menant / Z mené = N tambour / N moteur = pt().treuil.r (paires dans pt().treuil.paires)
+        if(n !== TR.tambour){
           setTimeout(function(){ roues.forEach(function(r){ r.t.classList.remove("marche"); }); }, 1300);
           return J.essai(false, "Le tambour ne tourne pas à sa vitesse nominale : la sécurité coupe le moteur. Ces roues ne donnent pas le rapport que vous avez calculé.");
         }
         pl.fige = true;
-        J.reussir(4, "Le tambour tourne à 600 tr/min : le rideau métallique se relève.");
+        J.reussir(4, "Le tambour tourne à " + milliers(TR.tambour) + " tr/min : le rideau métallique se relève.");
       });
     });
   }
 
   // Voiture 5 : thermostat à hystérésis
   function grosPlanThermostat(){
-    if(J.f("degel") || J.f("porte5")) return J.dire("Le chauffage maintient 20 °C. Il fait enfin bon.");
+    var TC = pt().temp;
+    if(J.f("degel") || J.f("porte5")) return J.dire("Le chauffage maintient " + TC + " °C. Il fait enfin bon.");
     J.grosPlan("Thermostat du chauffage", function(gp){
       var o = gp.c("objets"), fleche = gp.fleche;
       fond(gp, "gp-thermostat");
@@ -1413,8 +1510,8 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       o.appendChild(s("text", { x:250, y:150, class:"txt txt-b", style:"font-size:13px" }, "Thermostat tout ou rien"));
       o.appendChild(s("text", { x:305, y:168, class:"txt-p", "text-anchor":"middle", style:"font-size:10.5px" }, "Seuil bas (allumage)"));
       o.appendChild(s("text", { x:430, y:168, class:"txt-p", "text-anchor":"middle", style:"font-size:10.5px" }, "Seuil haut (extinction)"));
-      var bas = molette(o, 250, 174, { min:15, max:25, pas:.5, val:17, largeur:110, nom:"seuil bas", format:function(v){ return format1(v) + " °C"; } });
-      var haut = molette(o, 375, 174, { min:15, max:25, pas:.5, val:23, largeur:110, nom:"seuil haut", format:function(v){ return format1(v) + " °C"; } });
+      var bas = molette(o, 250, 174, { min:15, max:25, pas:.5, val:16, largeur:110, nom:"seuil bas", format:function(v){ return format1(v) + " °C"; } });
+      var haut = molette(o, 375, 174, { min:15, max:25, pas:.5, val:25, largeur:110, nom:"seuil haut", format:function(v){ return format1(v) + " °C"; } });
       var mode = "ouverte";
       var bMode = bouton(o, 250, 274, 235, 32, "Boucle ouverte", function(){
         mode = mode === "ouverte" ? "fermée" : "ouverte";
@@ -1464,15 +1561,15 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
           courbeT.setAttribute("points", pts.slice(0, n).join(" ")); courbeC.setAttribute("points", cmd.slice(0, n).join(" "));
           if(n < pts.length) return requestAnimationFrame(anim);
           enCours = false;
-          // SOLUTION : sonde branchée, boucle fermée, seuils 19 et 21 °C
+          // SOLUTION : sonde branchée, boucle fermée, seuils pt().temp − 1 et pt().temp + 1 °C
           if(!sonde) return J.essai(false, "Le chauffage ne s'arrête jamais : sans mesure de la température, le thermostat ne sait pas quand couper.");
           if(mode !== "fermée") return J.essai(false, "En boucle ouverte, le thermostat ignore la mesure de la sonde : la température monte sans fin.");
           if(b >= hh) return J.essai(false, "Réglage impossible : le seuil bas doit être plus petit que le seuil haut.");
           if(hh - b < 1) return J.essai(false, "Le relais claque sans arrêt (" + bascules + " commutations) : les voyageurs avaient prévenu…");
-          if(b !== 19 || hh !== 21) return J.essai(false, "La température n'est pas maintenue à 20 °C à 1 °C près : ce n'est pas ce que demandent les voyageurs.");
+          if(b !== TC - 1 || hh !== TC + 1) return J.essai(false, "La température n'est pas maintenue à " + TC + " °C à 1 °C près : ce n'est pas ce que demandent les voyageurs.");
           J.essai(true);
           J.set("degel");
-          J.dire("La température se stabilise entre 19 et 21 °C. Le givre fond, la serrure de la porte se libère !", "ok");
+          J.dire("La température se stabilise entre " + (TC - 1) + " et " + (TC + 1) + " °C. Le givre fond, la serrure de la porte se libère !", "ok");
           setTimeout(function(){
             J.fermerGP();
             J.dire("Le givre a fondu et la serrure est libre. <b>Cliquez sur la porte vers la locomotive.</b>", "ok");
@@ -1497,18 +1594,19 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       // charge et portée
       o.appendChild(s("line", { x1:497, y1:238, x2:497, y2:312, stroke:"#ffb627", "stroke-width":4, "marker-end":gp.fleche }));
       o.appendChild(s("rect", { x:508, y:256, width:212, height:22, rx:11, fill:"rgba(6,8,11,.75)" }));
-      o.appendChild(texte(614, 272, "F = 1 000 N (personne + bagages)", "txt-p", "middle"));
+      var Q = pt().passerelle;
+      o.appendChild(texte(614, 272, "F = " + milliers(Q.F) + " N (personne + bagages)", "txt-p", "middle"));
       o.appendChild(s("path", { d:"M390 362 V448 M605 362 V448", stroke:"#cfd8e3", "stroke-width":1.2, "stroke-dasharray":"4 4" }));
       o.appendChild(s("line", { x1:392, y1:440, x2:603, y2:440, stroke:"#cfd8e3", "stroke-width":1.5, "marker-start":gp.fleche, "marker-end":gp.fleche }));
       o.appendChild(s("rect", { x:452, y:429, width:96, height:22, rx:11, fill:"rgba(6,8,11,.8)" }));
-      o.appendChild(texte(500, 445, "L = 1,20 m", "txt-p", "middle"));
+      o.appendChild(texte(500, 445, "L = " + virgule((Q.L / 1000).toFixed(2)) + " m", "txt-p", "middle"));
       pastille(o, 165, 34, 310, "Contrainte σ calculée pour la planche posée :");
       var champS = saisie(o, 60, 54, 130, "Contrainte calculée en MPa");
       pastille(o, 232, 73, 60, "MPa");
       var pl = new Plateau(gp);
       var z = pl.zone(362, 322, 268, 40, "planche entre les deux appuis");
-      // SOLUTION : M = 300 000 N·mm ; seule la planche 200 × 35 donne σ ≤ 10 MPa (7,3 MPa)
-      [[300, 22], [200, 35], [200, 18], [200, 27]].forEach(function(p, k){
+      // SOLUTION : M = F × L ÷ 4 ; seule la planche pt().passerelle.bonne donne σ ≤ 10 MPa
+      Q.planches.forEach(function(p, k){
         pl.piece(125 + k * 250, 492, p, "Planche " + p[0] + " × " + p[1] + " mm", function(g){
           var e = p[1] * .9;
           g.appendChild(s("rect", { x:-115, y:-e / 2, width:230, height:e, rx:3, class:"fond", style:"fill:#8a6238" }));
@@ -1519,7 +1617,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       bouton(o, 380, 10, 240, 44, "Traverser la passerelle", function(){
         var p = pl.valeur(z);
         if(!p) return J.essai(false, "Il faut d'abord poser une planche sur les deux appuis.", true);
-        var sigma = 1000 * 1200 / 4 / (p[0] * p[1] * p[1] / 6);
+        var sigma = Q.M / (p[0] * p[1] * p[1] / 6);
         var note = champS.valeur();
         if(isNaN(note)) return J.essai(false, "Avant de marcher dessus, notez la contrainte σ que vous avez calculée pour cette planche.", true);
         if(Math.abs(note - sigma) > .3) return J.essai(false, "Ce calcul de σ ne correspond pas à la planche posée : reprenez M = F × L ÷ 4 puis I/v = b × h² ÷ 6, en N et en mm.");
@@ -1536,14 +1634,15 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     J.grosPlan("Tableau des disjoncteurs", function(gp){
       var o = gp.c("objets");
       fond(gp, "gp-disjoncteur");
-      [["COMPRESSEUR D'AIR DU FREIN", 196, 14, 700], ["Moteur monophasé 230 V ~", 228, 13], ["Puissance absorbée : 3 200 W", 252, 13], ["(facteur de puissance pris égal à 1)", 274, 11],
-       ["Câble d'alimentation : cuivre 1,5 mm²", 314, 12], ["courant admissible : 16 A au maximum", 336, 12, 700]].forEach(function(l){
+      var D = pt().disj;
+      [["COMPRESSEUR D'AIR DU FREIN", 196, 14, 700], ["Moteur monophasé 230 V ~", 228, 13], ["Puissance absorbée : " + milliers(D.P) + " W", 252, 13], ["(facteur de puissance pris égal à 1)", 274, 11],
+       ["Câble d'alimentation : cuivre " + D.section + " mm²", 314, 12], ["courant admissible : " + D.calibre + " A au maximum", 336, 12, 700]].forEach(function(l){
         o.appendChild(s("text", { x:277, y:l[1], class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + l[2] + "px;font-weight:" + (l[3] || 400) }, l[0]));
       });
       o.appendChild(s("line", { x1:170, x2:385, y1:292, y2:292, stroke:"#8a7a50" }));
       o.appendChild(s("rect", { x:530, y:134, width:330, height:26, rx:13, fill:"rgba(6,8,11,.78)" }));
       o.appendChild(texte(695, 152, "Disjoncteur manquant : choisir le calibre", "txt-p", "middle"));
-      // SOLUTION : I = 3200 / 230 ≈ 13,9 A ; 13,9 A ≤ calibre ≤ 16 A → 16 A
+      // SOLUTION : I = P ÷ 230 ; I ≤ calibre ≤ courant admissible du câble → pt().disj.calibre
       var calibres = ["6 A", "10 A", "16 A", "20 A", "32 A"];
       var r = roue(o, 640, 192, { valeurs:calibres, largeur:90, nom:"calibre du disjoncteur" });
       pastille(o, 610, 366, 150, "Courant I calculé :");
@@ -1553,9 +1652,9 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
         var c = parseInt(r.valeur(), 10);
         var i = champI.valeur();
         if(isNaN(i)) return J.essai(false, "Notez d'abord le courant absorbé par le compresseur, que vous avez calculé.", true);
-        if(Math.abs(i - 3200 / 230) > .15) return J.essai(false, "Le courant noté est faux : reprenez la relation entre puissance, tension et courant.");
-        if(c < 14) return J.essai(false, "Le compresseur démarre… et le disjoncteur déclenche aussitôt : le calibre de " + c + " A est trop faible pour le courant consommé.");
-        if(c > 16) return J.essai(false, "Le compresseur tourne, mais un disjoncteur de " + c + " A laisserait passer plus que ce que supporte le câble : en cas de surcharge, il chaufferait sans être protégé. Refusé par l'automate de sécurité.");
+        if(Math.abs(i - D.I) > .15) return J.essai(false, "Le courant noté est faux : reprenez la relation entre puissance, tension et courant.");
+        if(c < D.I) return J.essai(false, "Le compresseur démarre… et le disjoncteur déclenche aussitôt : le calibre de " + c + " A est trop faible pour le courant consommé.");
+        if(c > D.calibre) return J.essai(false, "Le compresseur tourne, mais un disjoncteur de " + c + " A laisserait passer plus que ce que supporte le câble : en cas de surcharge, il chaufferait sans être protégé. Refusé par l'automate de sécurité.");
         J.essai(true);
         J.set("compresseur");
         J.fermerGP();
@@ -1573,7 +1672,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       fond(gp, "gp-frein");
       pastille(o, 500, 26, 430, "Verrouillé : une lettre dans chaque fenêtre, sous son symbole");
       var lettres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-      var roues = ORDRE_SYMBOLES.map(function(sy, i){
+      var roues = pt().ordre.map(function(sy, i){
         var cx = [256, 377, 500, 623, 744][i];
         o.appendChild(s("rect", { x:cx - 22, y:76, width:44, height:38, rx:8, fill:"rgba(6,8,11,.72)" }));
         o.appendChild(texte(cx, 106, sy, "sym-grand", "middle"));
@@ -1581,8 +1680,8 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       });
       bouton(o, 330, 494, 340, 50, "Tirer le frein d'urgence", function(){
         var mot = roues.map(function(r){ return r.valeur(); }).join("");
-        // SOLUTION : F R E I N
-        if(mot !== "FREIN") return J.essai(false, "Verrou refusé : le levier ne descend pas.");
+        // SOLUTION : mot de la partie (pt().motFinal), lettres des fragments dans l'ordre des symboles
+        if(mot !== pt().motFinal) return J.essai(false, "Verrou refusé : le levier ne descend pas.");
         J.essai(true);
         J.fermerGP();
         J.finir();
@@ -1600,12 +1699,13 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
   var stockage = window.EscapeStockage;
 
   /* État sauvegardé :
+     partie = numéro de la partie (fixe toutes les réponses, voir genererPartie) ;
      voiture = voiture où l'on se trouve ; salle = nombre de portes ouvertes (NB à l'arrivée) ;
      validees = voitures dont la porte de sortie est ouverte ; f = drapeaux ; inv = inventaire ;
      temps = secondes de jeu ; penalite = secondes ajoutées par les indices ; indices = indices lus par étape ;
      debut = temps de jeu au moment où chaque étape est devenue l'étape en cours */
   var etat = nouvelEtat(false);
-  function nouvelEtat(commence){ return { version:3, nb:NB, commence:commence, voiture:0, salle:0, validees:[], f:{}, inv:[], temps:0, penalite:0, indices:{}, debut:{} }; }
+  function nouvelEtat(commence, partie){ return { version:3, nb:NB, partie:typeof partie === "number" ? partie : tirerPartie(), commence:commence, voiture:0, salle:0, validees:[], f:{}, inv:[], temps:0, penalite:0, indices:{}, debut:{} }; }
   function sauver(){ try{ stockage.sauver(etat); }catch(e){} }
 
   var el = {};
@@ -1985,7 +2085,8 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     var e = etapeCourante(etat.voiture);
     var contenu = h("div", { class:"fiche sombre", role:"dialog", "aria-label":"Indices" },
       h("button", { class:"fermer", type:"button", "aria-label":"Fermer", onclick:fermerFiche }, "×"),
-      h("h3", null, "Indices · " + VOITURES[etat.voiture].titre));
+      h("h3", null, "Indices · " + VOITURES[etat.voiture].titre),
+      h("p", { class:"petit" }, "Partie n° " + etat.partie + " (à indiquer au professeur si vous lui demandez de l'aide)."));
     if(!e){
       contenu.appendChild(h("p", null, etat.voiture < NB - 1 ? "Tout est fait dans cette voiture : passez à la suivante." : "Tout est fait ici."));
     } else {
@@ -2047,6 +2148,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       boutons.push(h("button", { class:"btn btn-ambre", type:"button", onclick:function(){ etat = nouvelEtat(true); sauver(); entrer(0); } }, "Monter à bord"));
     }
     boutons.push(h("button", { class:"btn", type:"button", onclick:ouvrirChargement }, "Charger une sauvegarde"));
+    if(MODE_PROF) boutons.push(h("button", { class:"btn", type:"button", onclick:ouvrirSolutions }, "Réponses (enseignant)"));
     ecran(sceneQuai(), "Train de nuit n° 2026",
       "Dernier train avant les vacances. Vous vous êtes endormis dans la voiture 1… À votre réveil, le personnel a disparu, les portes entre les voitures sont verrouillées et le train fonce vers une voie fermée. <b>Rejoignez la cabine de conduite et arrêtez le train.</b>",
       false, boutons);
@@ -2066,27 +2168,40 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
   /* ---------- Code de sauvegarde (changement de poste) ----------
      Le code ramène au DÉBUT de la voiture la plus avancée atteinte, avec tout ce qui
      s'obtient dans les voitures précédentes (objets, fragments, portes ouvertes).
-     Il contient aussi le temps de jeu (en minutes) et le nombre d'indices lus.
-     8 caractères : sel aléatoire (11 bits) + données brouillées (21 bits) + contrôle (8 bits). */
+     Il contient aussi le numéro de la partie, le temps de jeu (en minutes) et le nombre d'indices lus.
+     10 caractères : sel aléatoire (11 bits) + données brouillées (31 bits) + contrôle (8 bits).
+     Les anciens codes à 8 caractères (sans numéro de partie) restent acceptés. */
   var ALPHABET_CODE = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-  var VERSION_CODE = 1;
+  var VERSION_CODE = 2;
   function melange(x){
     x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d);
     x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
     return (x ^ (x >>> 15)) >>> 0;
   }
   function nbIndicesLus(){ return Object.keys(etat.indices).reduce(function(a, k){ return a + (etat.indices[k] | 0); }, 0); }
-  function fabriquerCode(voiture, minutes, indices){
-    var donnees = VERSION_CODE | (voiture << 2) | (Math.min(1023, minutes) << 5) | (Math.min(63, indices) << 15);
+  function fabriquerCode(voiture, minutes, indices, partie){
+    var donnees = (VERSION_CODE | (voiture << 2) | (Math.min(1023, minutes) << 5) | (Math.min(63, indices) << 15) | ((partie & 1023) << 21)) >>> 0;
     var sel = Math.floor(Math.random() * 2048);
-    var brouille = (donnees ^ melange(sel + 40503)) & 0x1FFFFF;
-    var controle = melange((((sel << 21) | donnees) >>> 0) ^ 0xA5A5) & 255;
-    var n = (sel * 2097152 + brouille) * 256 + controle, c = "";
-    for(var i = 0; i < 8; i++){ c = ALPHABET_CODE[n % 32] + c; n = Math.floor(n / 32); }
-    return c.slice(0, 4) + "-" + c.slice(4);
+    var brouille = ((donnees ^ melange(sel + 40503)) & 0x7FFFFFFF) >>> 0;
+    var controle = melange((melange(sel + 977) ^ donnees ^ 0xA5A5) >>> 0) & 255;
+    var n = (sel * 2147483648 + brouille) * 256 + controle, c = "";
+    for(var i = 0; i < 10; i++){ c = ALPHABET_CODE[n % 32] + c; n = Math.floor(n / 32); }
+    return c.slice(0, 5) + "-" + c.slice(5);
   }
   function lireCode(texte){
     var t = String(texte || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+    if(t.length === 10){
+      var m = 0;
+      for(var j = 0; j < 10; j++){ var w = ALPHABET_CODE.indexOf(t[j]); if(w < 0) return null; m = m * 32 + w; }
+      var ctl = m % 256; m = Math.floor(m / 256);
+      var br = m % 2147483648, sl = Math.floor(m / 2147483648);
+      var dn = ((br ^ melange(sl + 40503)) & 0x7FFFFFFF) >>> 0;
+      if((melange((melange(sl + 977) ^ dn ^ 0xA5A5) >>> 0) & 255) !== ctl) return null;
+      if((dn & 3) !== VERSION_CODE) return null;
+      var vt = (dn >> 2) & 7;
+      if(vt >= NB) return null;
+      return { voiture:vt, minutes:(dn >> 5) & 1023, indices:(dn >> 15) & 63, partie:(dn >>> 21) & 1023 };
+    }
     if(t.length !== 8) return null;
     var n = 0;
     for(var i = 0; i < 8; i++){ var v = ALPHABET_CODE.indexOf(t[i]); if(v < 0) return null; n = n * 32 + v; }
@@ -2094,7 +2209,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     var brouille = n % 2097152, sel = Math.floor(n / 2097152);
     var donnees = (brouille ^ melange(sel + 40503)) & 0x1FFFFF;
     if((melange((((sel << 21) | donnees) >>> 0) ^ 0xA5A5) & 255) !== controle) return null;
-    if((donnees & 3) !== VERSION_CODE) return null;
+    if((donnees & 3) !== 1) return null;
     var voiture = (donnees >> 2) & 7;
     if(voiture >= NB) return null;
     return { voiture:voiture, minutes:(donnees >> 5) & 1023, indices:(donnees >> 15) & 63 };
@@ -2107,8 +2222,8 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     { f:["caisse", "fragR", "porte4"], inv:["sonde"] },
     { f:["degel", "sondePosee", "fragI", "porte5"], inv:[], retire:["sonde"] }
   ];
-  function etatPointDeControle(k, minutes, indices){
-    var e = nouvelEtat(true);
+  function etatPointDeControle(k, minutes, indices, partie){
+    var e = nouvelEtat(true, partie);
     for(var i = 0; i < k; i++){
       ACQUIS[i].f.forEach(function(d){ e.f[d] = true; });
       e.f["vu" + i] = true;
@@ -2124,11 +2239,11 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
   function ouvrirSauvegarde(){
     if(!enJeu) return;
     var k = Math.min(etat.salle, NB - 1);
-    var code = fabriquerCode(k, Math.floor(etat.temps / 60), nbIndicesLus());
+    var code = fabriquerCode(k, Math.floor(etat.temps / 60), nbIndicesLus(), etat.partie);
     var contenu = h("div", { class:"fiche sombre", role:"dialog", "aria-label":"Sauvegarde" },
       h("button", { class:"fermer", type:"button", "aria-label":"Fermer", onclick:fermerFiche }, "×"),
       h("h3", null, "Sauvegarde"),
-      h("p", null, "Votre code de sauvegarde :"),
+      h("p", null, "Votre code de sauvegarde (partie n° " + etat.partie + ") :"),
       h("p", { class:"code-sauvegarde" }, code),
       h("p", null, "Il vous ramènera au début de la " + VOITURES[k].titre.toLowerCase() + ", avec tous les objets des voitures précédentes. Le chronomètre et les indices sont conservés." + (k === etat.voiture && etapeCourante(k) && etapeCourante(k).cle !== k + "-0" ? " Les énigmes déjà faites dans cette voiture seront à refaire." : "")),
       h("button", { class:"btn btn-ambre", type:"button", onclick:function(){ telechargerCode(code); } }, "Télécharger le fichier"),
@@ -2145,14 +2260,14 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     }catch(e){ alert("Téléchargement impossible ici : recopiez le code " + code + "."); }
   }
   function ouvrirChargement(){
-    var champ = h("input", { type:"text", class:"champ-code", placeholder:"ex. : K7F2-9XQ4", maxlength:"12", autocomplete:"off", spellcheck:"false", "aria-label":"Code de sauvegarde" });
+    var champ = h("input", { type:"text", class:"champ-code", placeholder:"ex. : K7F2M-9XQ4B", maxlength:"14", autocomplete:"off", spellcheck:"false", "aria-label":"Code de sauvegarde" });
     var fichier = h("input", { type:"file", accept:".txt,text/plain", "aria-label":"Fichier de sauvegarde" });
     var info = h("p", { class:"petit", role:"status" });
     function valider(){
       var d = lireCode(champ.value);
-      if(!d){ info.textContent = "Code non reconnu : vérifiez-le (8 caractères, chiffres et lettres)."; info.className = "petit ko"; return; }
+      if(!d){ info.textContent = "Code non reconnu : vérifiez-le (10 caractères, chiffres et lettres)."; info.className = "petit ko"; return; }
       if(etat.commence && etat.salle < NB && !confirm("Remplacer la partie en cours par cette sauvegarde (" + VOITURES[d.voiture].titre + ") ?")) return;
-      etat = etatPointDeControle(d.voiture, d.minutes, d.indices);
+      etat = etatPointDeControle(d.voiture, d.minutes, d.indices, d.partie);
       sauver();
       fermerFiche();
       entrer(d.voiture);
@@ -2163,7 +2278,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       if(!f) return;
       var lecteur = new FileReader();
       lecteur.onload = function(){
-        var t = String(lecteur.result || ""), m = t.match(/Code\s*:\s*([0-9A-Za-z]{4}-?[0-9A-Za-z]{4})/);
+        var t = String(lecteur.result || ""), m = t.match(/Code\s*:\s*([0-9A-Za-z]{4,5}-?[0-9A-Za-z]{4,5})/);
         champ.value = m ? m[1].toUpperCase() : t.trim().slice(0, 12);
         valider();
       };
@@ -2182,6 +2297,39 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
     champ.focus();
   }
   window.EscapeCode = { fabriquer:fabriquerCode, lire:lireCode };   // pour les tests automatiques
+
+  /* ---------- Réponses d'une partie (vue enseignant : ajouter ?prof à l'adresse) ---------- */
+  var MODE_PROF = /[?&#]prof\b/i.test((window.location.search || "") + (window.location.hash || ""));
+  function solutions(n){
+    var P = genererPartie(n), L = P.logique, t = P.tiroir, c = P.coffre, q = P.passerelle, d = P.disj, tr = P.treuil;
+    function x(k){ return hex2(P.mot.charCodeAt(k)); }
+    return [
+      ["1 · couchettes", "Valise : rouge " + P.valise[0] + " (plaque), bleu " + P.valise[1] + " (oreiller), vert " + P.valise[2] + " (bouteille) → <b>" + P.valise.join("") + "</b>. Boîtier (" + L.eq + ") : case 1 <b>" + L.g1 + "</b>, case 2 <b>NON</b>, case 3 <b>" + L.g3 + "</b> ; capteur " + L.hs + " hors service à 0, " + (L.g1 === "ET" ? "<b>C = 0</b> (" + L.marche + " indifférent)" : "<b>" + L.marche + " = 1, C = 0</b>") + "."],
+      ["2 · bar", "Ticket : " + [0, 1, 2, 3, 4].map(function(k){ return x(k) + " = " + P.mot.charCodeAt(k) + " " + P.mot[k]; }).join(", ") + " → <b>" + P.mot + "</b>. Armoire : Alimenter, Stocker, Distribuer, Convertir, Transmettre (de haut en bas)."],
+      ["3 · contrôleur", "Coffre : " + milliers(c.invest) + " ÷ (" + milliers(c.ancien) + " − " + milliers(c.neuf) + ") = " + c.ans + " ans, depuis " + c.annee + " → <b>" + c.code + "</b>. Tiroir : départ " + t.depart + ", " + t.etapes.join(", ") + " → <b>" + t.code + "</b>. Badge : <b>lecteur RFID</b> et <b>électroaimant</b>."],
+      ["4 · fourgon", "Caisse : rose " + P.caisse[0] + ", bleue " + P.caisse[1] + ", marron " + P.caisse[2] + " → <b>" + P.caisse.join("") + "</b>. Treuil : " + milliers(tr.tambour) + " ÷ " + milliers(tr.moteur) + " → r = <b>" + virgule(tr.r) + "</b>, roues " + tr.paires.map(function(p){ return "<b>" + p[0] + " et " + p[1] + "</b>"; }).join(" ou ") + " (moteur puis tambour)."],
+      ["5 · couchettes", "Thermostat : sonde, seuils <b>" + (P.temp - 1) + " °C et " + (P.temp + 1) + " °C</b>, boucle fermée. Passerelle : M = " + milliers(q.F) + " × " + milliers(q.L) + " ÷ 4 = " + milliers(q.M) + " N·mm ; planche <b>" + q.bonne[0] + " × " + q.bonne[1] + "</b>, σ ≈ <b>" + format1(q.sigma) + " MPa</b> (autres : " + q.planches.filter(function(p){ return p !== q.bonne && !(p[0] === q.bonne[0] && p[1] === q.bonne[1]); }).map(function(p){ return p[0] + " × " + p[1] + " : " + format1(q.M / (p[0] * p[1] * p[1] / 6)); }).join(" ; ") + " MPa)."],
+      ["6 · cabine", "Disjoncteur : I = " + milliers(d.P) + " ÷ 230 ≈ <b>" + format1(d.I) + " A</b>, câble " + d.section + " mm² → calibre <b>" + d.calibre + " A</b>. Frein : " + P.ordre.map(function(sy){ return sy + " " + P.lettre[sy]; }).join(", ") + " → <b>" + P.motFinal + "</b>."] ];
+  }
+  function ouvrirSolutions(){
+    var champ = h("input", { type:"number", class:"champ-code", min:"0", max:String(NB_PARTIES - 1), value:String(etat.partie), "aria-label":"Numéro de partie" });
+    var liste = h("div", { class:"solutions" });
+    function afficher(){
+      var n = parseInt(champ.value, 10);
+      liste.innerHTML = "";
+      if(isNaN(n) || n < 0 || n >= NB_PARTIES){ liste.appendChild(h("p", { class:"petit ko" }, "Numéro de partie entre 0 et " + (NB_PARTIES - 1) + ".")); return; }
+      solutions(n).forEach(function(l){ liste.appendChild(h("p", null, h("b", null, "Voiture " + l[0] + " : "), h("span", { html:l[1] }))); });
+    }
+    champ.addEventListener("input", afficher);
+    var contenu = h("div", { class:"fiche sombre", role:"dialog", "aria-label":"Réponses d'une partie" },
+      h("button", { class:"fermer", type:"button", "aria-label":"Fermer", onclick:fermerFiche }, "×"),
+      h("h3", null, "Réponses d'une partie"),
+      h("p", null, "Numéro de la partie (affiché dans le carnet d'indices des élèves) : "),
+      h("div", { class:"ligne-code" }, champ),
+      liste);
+    afficher();
+    ouvrirFiche("Réponses d'une partie", "", true, contenu);
+  }
 
   function regle(t, txt){ return h("div", { class:"regle" }, h("b", null, t), txt); }
   function recommencer(){
@@ -2208,6 +2356,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
   /* ---------- Démarrage ---------- */
   function demarrer(sauve){
     if(sauve && typeof sauve === "object" && sauve.version === 3){
+      if(typeof sauve.partie === "number" && sauve.partie >= 0 && sauve.partie < NB_PARTIES) etat.partie = sauve.partie | 0;
       etat.commence = !!sauve.commence;
       etat.f = sauve.f && typeof sauve.f === "object" ? sauve.f : {};
       etat.validees = Array.isArray(sauve.validees) ? sauve.validees.filter(function(n){ return n >= 0 && n < NB; }) : [];
@@ -2230,7 +2379,7 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
   }
 
   // Accès pour les tests automatiques (ne sert pas au jeu)
-  window.EscapeJeu = { voitures:VOITURES, etat:function(){ return etat; } };
+  window.EscapeJeu = { voitures:VOITURES, etat:function(){ return etat; }, partie:function(){ return pt(); }, solutions:solutions };
 
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

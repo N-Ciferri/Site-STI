@@ -8,7 +8,7 @@ Certaines énigmes ne demandent que de l'observation, d'autres une notion de l'a
 
 | Voiture | Énigmes | Notion |
 |---|---|---|
-| 1 · Couchettes | cadenas à 3 couleurs (chiffres cachés dans le décor), tournevis, boîtier de la porte à recâbler | logique combinatoire : S = (A OU B) ET (NON C) |
+| 1 · Couchettes | cadenas à 3 couleurs (chiffres cachés dans le décor), tournevis, boîtier de la porte à recâbler | logique combinatoire (équation tirée parmi trois, ex. S = (A OU B) ET (NON C)) |
 | 2 · Bar | ticket de caisse en hexadécimal → cadenas à lettres du réfrigérateur ; fusible à remettre dans l'armoire | hexadécimal → décimal → ASCII ; chaîne d'énergie |
 | 3 · Bureau du contrôleur | documents à recouper → code du coffre ; programme Python épinglé au mur → code du tiroir (badge) ; lecteur de badge à reconstruire | retour sur investissement ; algorithmique (boucle, condition) ; chaîne d'information |
 | 4 · Fourgon | scène dans le noir, à explorer à la lampe torche ; étiquettes de bagages → cadenas de la caisse de pièces ; roues dentées à choisir pour le treuil | engrenages : N sortie = N entrée × (Z menant ÷ Z mené) |
@@ -36,11 +36,12 @@ Les deux versions sont construites à partir des **mêmes sources** (dossier `sr
 
 ### Code de sauvegarde (dans les deux versions)
 
-Pendant le jeu, le bouton **« Sauvegarder »** (en haut) affiche un code de 8 caractères (par exemple `LB4N-RZJ7`) et propose de **télécharger un petit fichier texte** `le-dernier-train-sauvegarde.txt` qui le contient.
+Pendant le jeu, le bouton **« Sauvegarder »** (en haut) affiche un code de 10 caractères (par exemple `9XSDV-GQHJZ`) et propose de **télécharger un petit fichier texte** `le-dernier-train-sauvegarde.txt` qui le contient.
 Sur n'importe quel poste, l'écran d'accueil propose **« Charger une sauvegarde »** : on choisit le fichier, ou on tape le code.
 
 - Le code ramène **au début de la voiture la plus avancée atteinte**, avec **tout ce qui s'obtient dans les voitures précédentes** (objets, fragments de note, portes ouvertes). Les énigmes déjà faites dans cette voiture-là sont à refaire.
-- Il contient aussi le **temps de jeu** (à la minute) et le **nombre d'indices lus** : recharger un code ne remet pas le chronomètre à zéro.
+- Il contient aussi le **numéro de la partie** (les réponses restent les mêmes après le changement de poste), le **temps de jeu** (à la minute) et le **nombre d'indices lus** : recharger un code ne remet pas le chronomètre à zéro.
+- Les anciens codes à 8 caractères sont encore acceptés : la partie reprend alors avec un nouveau numéro, donc de nouvelles réponses pour les énigmes restantes.
 - Le code est brouillé et vérifié : un code modifié ou mal recopié est refusé. Deux sauvegardes au même endroit donnent des codes différents.
 
 ## 1. Mettre en ligne et partager la page autonome
@@ -82,15 +83,26 @@ Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appel
 
 Ne pas modifier directement `pages/le-dernier-train.html` ni `dist/` : ils sont écrasés à chaque construction.
 
-## Solution complète (pour l'enseignant)
+## Réponses : elles changent à chaque partie
 
-| Voiture | Étapes |
+Chaque nouvelle partie reçoit un **numéro de partie** (0 à 1023) tiré au hasard. Ce numéro fixe toutes les réponses, si bien que deux groupes voisins n'ont pas les mêmes :
+
+| Voiture | Ce qui change d'une partie à l'autre |
 |---|---|
-| 1 | Ramasser la page de cours (table ASCII) sur la couchette. Valise : rouge 4 (plaque), bleu 7 (oreiller), vert 2 (bouteille) → **472** → tournevis + fragment ● E. Tournevis sur le boîtier de la porte. Boîtier : **OU** (case 1), **NON** (case 2), **ET** (case 3), puis A = 1, B = 0, C = 0. |
-| 2 | Ticket de caisse : 47 4C 41 43 45 = 71 76 65 67 69 → **GLACE** → fusible + fragment ★ N. Armoire : fusible dans le porte-fusible ; alimentation → **Alimenter**, batterie → **Stocker**, variateur → **Distribuer**, moteur → **Convertir**, réducteur → **Transmettre**. |
-| 3 | 4 200 ÷ (1 100 − 400) = 6 ans ; installation janvier 2026 → coffre **2032** → lampe torche, fragment ■ F. Programme du pense-bête : 100 + 1 − 2 + 9 − 4 + 25 → tiroir **129** → badge. Lecteur : capteur **lecteur RFID**, actionneur **électroaimant**, puis badge sur la zone de lecture. |
-| 4 | Étiquettes rouges : petite valise rose 8, valise à roulettes bleue 3, grosse valise marron 5 → caisse **835** (du plus petit au plus grand). Plaques : moteur 1 500 tr/min, tambour 600 tr/min → rapport **r = 0,4** à noter dans le champ, puis roues **20 et 50** (ou 30 et 75). Valise éventrée → sonde. Marque à la craie → fragment ▲ R. |
-| 5 | Sonde dans le schéma, seuils **19 °C et 21 °C**, **boucle fermée**, lancer le chauffage. Vitre dégelée → fragment ◆ I. Porte → passerelle : M = 1 000 × 1 200 ÷ 4 = 300 000 N·mm ; planche **200 × 35** : I/v ≈ 40 833 mm³, σ ≈ **7,3** MPa ≤ 10 MPa (σ à noter dans le champ, à 0,3 MPa près) (200 × 18 : 27,8 ; 300 × 22 : 12,4 ; 200 × 27 : 12,3 MPa). |
-| 6 | Compresseur : I = 3 200 ÷ 230 ≈ **13,9** A (à noter dans le champ, à 0,15 A près), câble 1,5 mm² limité à 16 A → disjoncteur **16 A**. Ordre des symboles ■ ▲ ● ◆ ★ → **FREIN**. |
+| 1 | les 3 chiffres du cadenas de la valise (plaque, oreiller, bouteille) ; l'équation du boîtier (OU, OU-X ou ET en case 1, ET ou OU en case 3) et le capteur hors service (A ou B) |
+| 2 | le mot du réfrigérateur (DIODE, LASER, ROBOT, VOLTS…) ; les codes du ticket sont imprimés **dans le désordre**, chacun avec le rang de sa lettre |
+| 3 | les montants du devis, des factures et l'année d'installation (code du coffre) ; la valeur de départ, la borne du `range` et les opérations du programme Python (code du tiroir) |
+| 4 | les chiffres des étiquettes des bagages ; les vitesses du moteur et du tambour, donc le rapport r et les roues dentées |
+| 5 | la température demandée (19 à 22 °C, donc les seuils) ; la charge F, la portée L et les 4 planches proposées |
+| 6 | la puissance du compresseur, la section du câble et le calibre ; le mot du frein d'urgence et l'ordre des symboles |
+
+Ce qui ne change pas : l'armoire (Alimenter, Stocker, Distribuer, Convertir, Transmettre, de haut en bas) et le lecteur de badge (lecteur RFID, électroaimant).
+
+**Retrouver les réponses d'un groupe :**
+1. L'élève lit son numéro de partie dans le carnet d'**Indices** (aussi affiché dans la fenêtre **Sauvegarder**).
+2. Ouvrir la page en ajoutant `?prof` à la fin de l'adresse : **https://n-ciferri.github.io/Site-STI/pages/le-dernier-train.html?prof**
+3. Sur l'écran d'accueil, bouton **« Réponses (enseignant) »**, puis taper le numéro : toutes les réponses de cette partie s'affichent, avec les calculs.
+
+Ce bouton n'apparaît pas sans `?prof`. Il donne les réponses des deux versions (site et ELEA), qui utilisent le même tirage.
 
 Les réponses sont vérifiées dans le navigateur : un élève qui sait lire le code source de la page pourrait les trouver. Pour une séance de révision, cela ne pose en général pas de problème.
