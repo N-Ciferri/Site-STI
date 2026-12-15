@@ -23,7 +23,7 @@ Tout fonctionne hors ligne : les illustrations sont intégrées dans le fichier 
 
 | Version | Fichier | Sauvegarde de la progression |
 |---|---|---|
-| **Page autonome** | `pages/le-dernier-train.html` (un seul fichier) | dans le navigateur (localStorage) |
+| **Page du site** | `pages/le-dernier-train.html` (le jeu dans le menu, l'en-tête et le pied de page du site ; gabarit `src/page-site.html`) | dans le navigateur (localStorage) |
 | **Paquetage SCORM 1.2** | `escape-revision/dist/le-dernier-train-scorm.zip` | dans ELEA (Moodle), sinon dans le navigateur |
 
 Les deux versions sont construites à partir des **mêmes sources** (dossier `src/`) : les scènes, les énigmes et la vérification des réponses sont écrits une seule fois, dans `src/jeu.js`.
@@ -77,7 +77,7 @@ Le jeu cherche l'API SCORM 1.2 (`window.API`) dans les fenêtres parentes, appel
    - `img/` : les illustrations des scènes (`voiture1.webp` à `voiture5.webp`, `cabine.webp`, `quai.webp`, `arrivee.webp`, et les fonds des gros plans : `gp-valise`, `gp-logique`, `gp-frigo`, `gp-armoire`, `gp-coffre`, `gp-tiroir`, `gp-caisse`, `gp-treuil`, `gp-thermostat`, `gp-passerelle`, `gp-disjoncteur`, `gp-frein`, `gp-badge`, et l'intérieur des contenants ouverts : `gp-valise-ouverte`, `gp-frigo-ouvert`, `gp-coffre-ouvert`, `gp-tiroir-ouvert`, tous en `.webp`), au format WebP 1600 × 900 (16:9). Pour en remplacer une, garder le même nom et le même cadrage : les zones cliquables de chaque voiture sont placées sur les objets de l'image (coordonnées dans `jeu.js`, sur une scène de 1000 × 560). Les illustrations ne contiennent aucun texte ni chiffre : ceux qui servent aux énigmes sont ajoutés par `jeu.js` ;
    - `scorm.js`, `stockage-local.js` : sauvegarde (normalement rien à changer).
 2. Reconstruire les deux versions : `python3 escape-revision/build.py`
-   (Python 3, sans aucune installation). Les images de `src/img/` sont intégrées dans le fichier. Cela régénère la page autonome, le dossier `dist/scorm/` et le zip.
+   (Python 3, sans aucune installation). Les images de `src/img/` sont intégrées dans le fichier. Cela régénère la page du site, le dossier `dist/scorm/` et le zip.
 3. Réimporter le nouveau zip dans ELEA si besoin (dans les réglages de l'activité SCORM existante).
 
 Ne pas modifier directement `pages/le-dernier-train.html` ni `dist/` : ils sont écrasés à chaque construction.

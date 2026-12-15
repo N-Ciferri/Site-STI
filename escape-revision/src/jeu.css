@@ -2,7 +2,7 @@
    Le dernier train : styles du jeu
    Ambiance : train de nuit, décors dessinés en SVG
    ========================================================== */
-:root{
+.escape{
   --nuit:#0b0e13;
   --panneau:#151a22;
   --panneau-2:#1d2430;
@@ -20,9 +20,10 @@
 }
 *{ box-sizing:border-box; }
 html,body{ margin:0; }
-body{ min-height:100vh; background:radial-gradient(1400px 600px at 50% -20%, #18222f 0%, transparent 70%), var(--nuit); color:var(--texte); font-family:var(--sans); font-size:16px; line-height:1.5; }
+.escape{ background:radial-gradient(1400px 600px at 50% -20%, #18222f 0%, transparent 70%), var(--nuit); color:var(--texte); font-family:var(--sans); font-size:16px; line-height:1.5; }
+body.escape{ min-height:100vh; }
 button{ font:inherit; }
-:focus-visible{ outline:3px solid var(--bleu); outline-offset:2px; }
+.escape :focus-visible{ outline:3px solid var(--bleu); outline-offset:2px; }
 .cache{ display:none !important; }
 @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
 
@@ -62,6 +63,8 @@ button{ font:inherit; }
 .objectif b{ color:var(--texte); }
 .dialogue-actions{ display:flex; flex-direction:column; gap:8px; }
 .btn{ appearance:none; cursor:pointer; border:2px solid var(--trait); background:var(--panneau-2); color:var(--texte); padding:9px 16px; border-radius:7px; font-weight:700; }
+/* dans la page du site, les boutons du jeu ne prennent pas le style des boutons du site */
+.escape .btn, .escape .btn:hover, .escape .btn:active{ box-shadow:none; transform:none; font-size:16px; }
 .btn:hover{ border-color:var(--doux); }
 .btn-ambre{ background:var(--ambre); border-color:var(--ambre); color:#140e00; }
 .btn-ambre:hover{ background:#ffc75a; border-color:#ffc75a; }

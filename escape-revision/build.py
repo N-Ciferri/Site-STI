@@ -5,7 +5,8 @@
 
 Produit :
   1. pages/le-dernier-train.html
-       page autonome, un seul fichier (CSS, JS et images intégrés), sauvegarde en localStorage ;
+       page du site (menu, en-tête et pied de page du site autour du jeu, gabarit src/page-site.html),
+       CSS, JS et images du jeu intégrés, sauvegarde en localStorage ;
   2. escape-revision/dist/scorm/            (index.html + imsmanifest.xml)
      escape-revision/dist/le-dernier-train-scorm.zip
        paquetage SCORM 1.2 à importer dans ELEA / Moodle (repli localStorage hors Moodle).
@@ -43,8 +44,8 @@ def images():
     return "window.EscapeImages = " + json.dumps(donnees) + ";"
 
 
-def page(scripts):
-    modele = lire("page.html")
+def page(scripts, modele="page.html"):
+    modele = lire(modele)
     css = lire("jeu.css")
     codes = [images()] + [lire(n) for n in scripts]
     return modele.replace("/*CSS*/", css.rstrip()).replace("/*SCRIPTS*/", "\n".join(script(c) for c in codes))
@@ -80,7 +81,7 @@ MANIFEST = """<?xml version="1.0" encoding="UTF-8"?>
 
 def main():
     # 1. page autonome : sauvegarde locale uniquement
-    autonome = page(["stockage-local.js", "jeu.js"])
+    autonome = page(["stockage-local.js", "jeu.js"], "page-site.html")
     sortie1 = SITE / "pages" / "le-dernier-train.html"
     sortie1.write_text(autonome, encoding="utf-8")
 

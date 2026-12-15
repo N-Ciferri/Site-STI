@@ -1280,16 +1280,18 @@
   };
 
   /* ---------- Bandeau, chronomètre ---------- */
+  // conteneur du jeu : #escape dans la page du site, sinon toute la page (paquetage SCORM)
+  var racine = document.getElementById("escape") || document.body;
   function construireInterface(){
     el.plan = h("nav", { class:"plan", "aria-label":"Voitures du train" });
     el.chrono = h("span", { class:"chrono", title:"Temps de jeu, indices compris" }, "00:00");
     el.reperer = h("button", { class:"btn-hud", type:"button", onclick:reperer, title:"Montrer un instant les zones cliquables" }, "Repérer");
     el.carnet = h("button", { class:"btn-hud", type:"button", onclick:ouvrirCarnet }, "Indices");
     el.sauve = h("button", { class:"btn-hud", type:"button", onclick:ouvrirSauvegarde, title:"Obtenir un code (et un fichier) pour reprendre plus tard, sur n'importe quel poste" }, "Sauvegarder");
-    document.body.appendChild(h("header", { class:"hud" }, h("div", { class:"hud-int" },
+    racine.appendChild(h("header", { class:"hud" }, h("div", { class:"hud-int" },
       h("span", { class:"hud-titre" }, "Le dernier train"), el.plan, h("div", { class:"hud-infos" }, el.chrono, el.reperer, el.carnet, el.sauve))));
     el.jeu = h("main", { class:"jeu" });
-    document.body.appendChild(el.jeu);
+    racine.appendChild(el.jeu);
   }
   function accessible(k){ return k === 0 || !!etat.f["porte" + k]; }
   function majPlan(){
@@ -1352,7 +1354,9 @@
       boutons ? h("div", { class:"dialogue-actions" }, boutons) : null));
     if(avecInventaire && message) dire(message);
     majRetour();
-    window.scrollTo(0, 0);
+    // ne remonte que si le haut du jeu est sorti de l'écran (dans la page du site, le menu reste au-dessus)
+    var haut = racine === document.body ? 0 : racine.getBoundingClientRect().top + window.pageYOffset;
+    if(window.pageYOffset > haut) window.scrollTo(0, haut);
   }
 
   // Bulle semi-transparente : placée sous (ou au-dessus de) l'endroit cliqué, dans le cadre de la scène
@@ -1661,7 +1665,7 @@
     el.jeu.appendChild(h("div", { class:"panneau-regles" },
       regle("Fouiller", "Survolez le décor : ce qui s'encadre peut être examiné. Le bouton « Repérer » montre un instant toutes les zones cliquables."),
       regle("Inventaire", "Les objets trouvés vont dans l'inventaire, dans le bandeau au-dessus de la scène. Cliquez sur un objet pour le prendre en main, puis sur l'endroit où l'utiliser."),
-      regle("Allers-retours", "Une fois ouvertes, les portes le restent : on peut revenir dans une voiture précédente (porte de gauche, ou plan du train en haut)."),
+      regle("Allers-retours", "Une fois ouvertes, les portes le restent : on peut revenir dans une voiture précédente (bouton « ← Retour », ou plan du train en haut)."),
       regle("Signal rouge", "Trois erreurs d'affilée sur une énigme : 20 secondes de blocage."),
       regle("Indices", "Deux indices par étape, proposés après 3 puis 6 minutes de recherche. Chacun ajoute 2 minutes au chronomètre."),
       regle("Sauvegarde", memoire)));
