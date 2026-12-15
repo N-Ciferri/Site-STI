@@ -111,6 +111,11 @@
     if(src) sc.c("decor").appendChild(s("image", { href:src, x:0, y:-1, width:1000, height:562.5, preserveAspectRatio:"none" }));
     else sc.c("decor").appendChild(s("rect", { x:0, y:0, width:1000, height:560, fill:"#151b24" }));
   }
+  // Petite étiquette sombre et lisible posée sur une illustration
+  function pastille(parent, cx, cy, w, contenu){
+    parent.appendChild(s("rect", { x:cx - w / 2, y:cy - 12, width:w, height:24, rx:12, fill:"rgba(6,8,11,.8)" }));
+    parent.appendChild(texte(cx, cy + 5, contenu, "txt-p", "middle"));
+  }
   // Tampon : recopie un morceau du fond décalé de (dx, dy) sur le rectangle donné,
   // pour effacer de l'illustration un objet que l'on a ramassé ou ouvert.
   function tampon(sc, x, y, w, hh, dx, dy){
@@ -306,6 +311,28 @@
     return obj;
   }
 
+  // Variante compacte : la lettre dans une petite fenêtre (cy = haut de la fenêtre), ▼ et ▲ côte à côte dessous
+  function roueFenetre(parent, cx, y, o){
+    var obj = { i:0 }, g = s("g");
+    g.appendChild(s("rect", { x:cx - 30, y:y, width:60, height:58, rx:6, class:"cadran" }));
+    var aff = texte(cx, y + 40, "", "cadran-txt", "middle");
+    g.appendChild(aff);
+    function maj(){ aff.textContent = o.valeurs[obj.i]; }
+    [[-1, cx - 42, "▼"], [1, cx + 2, "▲"]].forEach(function(b){
+      var bg = s("g", { class:"bouton-svg cliquable" },
+        s("rect", { x:b[1], y:y + 80, width:40, height:28, rx:6, class:"fond-b" }),
+        texte(b[1] + 20, y + 100, b[2], "txt-b2", "middle"));
+      cliquable(bg, o.nom + (b[0] > 0 ? " : valeur suivante" : " : valeur précédente"), function(){
+        var n = o.valeurs.length; obj.i = (obj.i + b[0] + n) % n; maj();
+      });
+      g.appendChild(bg);
+    });
+    parent.appendChild(g);
+    maj();
+    obj.valeur = function(){ return o.valeurs[obj.i]; };
+    return obj;
+  }
+
   // Clavier numérique (coffre-fort) : afficheur, chiffres, C, OK
   function clavier(parent, x, y, n, valider){
     var saisie = "", g = s("g");
@@ -444,16 +471,14 @@
           if(J.f("valise")) return J.dire("La valise est vide maintenant.");
           J.grosPlan("Valise", function(gp){
             var g = gp.c("objets");
-            g.appendChild(s("rect", { x:150, y:120, width:700, height:360, rx:30, fill:"#6e4a2c", stroke:"#3e2814", "stroke-width":6 }));
-            g.appendChild(s("rect", { x:420, y:70, width:160, height:60, rx:18, fill:"none", stroke:"#3e2814", "stroke-width":14 }));
-            g.appendChild(s("rect", { x:330, y:190, width:340, height:220, rx:14, fill:"#c3a24a", stroke:"#7a6224", "stroke-width":4 }));
-            g.appendChild(texte(500, 222, "Cadenas à 3 chiffres", "etiq-txt", "middle"));
+            fond(gp, "gp-valise");
+            pastille(g, 500, 186, 190, "Cadenas à 3 chiffres");
             var chiffres = "0123456789".split("");
             // SOLUTION : rouge 4, bleu 7, vert 2
-            var r1 = roue(g, 380, 238, { valeurs:chiffres, couleur:"#9e2b25", nom:"molette rouge" });
-            var r2 = roue(g, 472, 238, { valeurs:chiffres, couleur:"#2f6fb0", nom:"molette bleue" });
-            var r3 = roue(g, 564, 238, { valeurs:chiffres, couleur:"#2e7d4f", nom:"molette verte" });
-            bouton(g, 400, 490, 200, 50, "Ouvrir la valise", function(){
+            var r1 = roue(g, 382, 218, { valeurs:chiffres, couleur:"#9e2b25", nom:"molette rouge" });
+            var r2 = roue(g, 472, 218, { valeurs:chiffres, couleur:"#2f6fb0", nom:"molette bleue" });
+            var r3 = roue(g, 562, 218, { valeurs:chiffres, couleur:"#2e7d4f", nom:"molette verte" });
+            bouton(g, 400, 392, 200, 50, "Ouvrir la valise", function(){
               var code = r1.valeur() + r2.valeur() + r3.valeur();
               if(code !== "472") return J.essai(false, "Le cadenas ne bouge pas.");
               J.essai(true);
@@ -516,15 +541,12 @@
           if(J.f("frigo")) return J.dire("Le réfrigérateur est ouvert. Il ne reste que des yaourts.");
           J.grosPlan("Cadenas du réfrigérateur", function(gp){
             var g = gp.c("objets");
-            g.appendChild(s("rect", { x:120, y:30, width:760, height:500, rx:12, fill:"#cfd8e3", stroke:"#8794a5", "stroke-width":6 }));
-            g.appendChild(s("rect", { x:150, y:60, width:700, height:440, rx:6, fill:"#9fc6e8", opacity:.6 }));
-            g.appendChild(s("path", { d:"M400 160 v-50 a100 70 0 0 1 200 0 v50", fill:"none", stroke:"#9aa6b2", "stroke-width":18 }));
-            g.appendChild(s("rect", { x:220, y:150, width:560, height:250, rx:20, fill:"#c3a24a", stroke:"#7a6224", "stroke-width":5 }));
-            g.appendChild(texte(500, 184, "Cadenas à 5 lettres", "etiq-txt", "middle"));
+            fond(gp, "gp-frigo");
             var lettres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
             var roues = [];
-            for(var i = 0; i < 5; i++) roues.push(roue(g, 290 + i * 86, 196, { valeurs:lettres, nom:"lettre " + (i + 1) }));
-            bouton(g, 400, 430, 200, 50, "Ouvrir", function(){
+            for(var i = 0; i < 5; i++) roues.push(roue(g, 419 + i * 33, 323, { valeurs:lettres, largeur:30, couleur:"#7a6224", nom:"lettre " + (i + 1) }));
+            pastille(g, 500, 474, 180, "Cadenas à 5 lettres");
+            bouton(g, 400, 496, 200, 46, "Ouvrir", function(){
               var mot = roues.map(function(r){ return r.valeur(); }).join("");
               // SOLUTION : 47 4C 41 43 45 = 71 76 65 67 69 = GLACE
               if(mot !== "GLACE") return J.essai(false, "Le cadenas reste fermé.");
@@ -603,11 +625,9 @@
           if(J.f("coffre")) return J.dire("Le coffre est vide.");
           J.grosPlan("Coffre-fort", function(gp){
             var g = gp.c("objets");
-            g.appendChild(s("rect", { x:200, y:30, width:600, height:500, rx:16, fill:"#3a4655", stroke:"#1f2731", "stroke-width":8 }));
-            g.appendChild(s("circle", { cx:330, cy:280, r:70, fill:"#59636f", stroke:"#aab4c0", "stroke-width":5 }));
-            g.appendChild(s("path", { d:"M330 220 V340 M270 280 H390", stroke:"#aab4c0", "stroke-width":8 }));
-            g.appendChild(texte(330, 400, "Code à 4 chiffres", "txt-p", "middle"));
-            clavier(g, 480, 90, 4, function(code){
+            fond(gp, "gp-coffre");
+            pastille(g, 663, 124, 170, "Code à 4 chiffres");
+            clavier(g, 555, 150, 4, function(code){
               if(code !== "2032") return J.essai(false, "Bip-bip : code refusé.");
               J.essai(true);
               J.set("coffre"); J.set("fragF");
@@ -787,36 +807,37 @@
   function grosPlanLogique(){
     J.grosPlan("Boîtier de commande de la porte", function(gp){
       var o = gp.c("objets");
-      o.appendChild(s("rect", { x:600, y:40, width:370, height:120, rx:4, class:"etiq", transform:"rotate(1 785 100)" }));
-      o.appendChild(texte(785, 74, "NOTICE DE CÂBLAGE", "etiq-txt", "middle"));
-      o.appendChild(texte(785, 108, "S = (A OU B) ET (NON C)", "etiq-txt", "middle"));
-      o.appendChild(texte(785, 138, "S = 1 : ouverture de la porte", "etiq-txt", "middle"));
-      o.appendChild(s("rect", { x:30, y:40, width:540, height:360, rx:10, class:"boitier" }));
+      fond(gp, "gp-logique");
+      // notice scotchée dans le boîtier
+      [["NOTICE DE CÂBLAGE", 142, 12, 700], ["S = (A OU B) ET (NON C)", 170, 11.5, 700], ["S = 1 : ouverture", 192, 11]].forEach(function(l){
+        o.appendChild(s("text", { x:661, y:l[1], class:"etiq-txt", "text-anchor":"middle", style:"font-size:" + l[2] + "px;font-weight:" + (l[3] || 400) }, l[0]));
+      });
+      // câblage sur la carte verte
       var fils = {};
       function fil(id, d){ var p = s("path", { d:d, class:"fil" }); o.appendChild(p); (fils[id] = fils[id] || []).push(p); }
-      fil("A", "M118 108 H240"); fil("B", "M118 208 H200 V172 H240"); fil("C", "M118 318 H240");
-      fil("p1", "M330 150 H360 V196 H400"); fil("p2", "M330 318 H360 V260 H400");
-      fil("S", "M490 228 H514"); fil("S", "M546 228 H600 V300 H960");
-      o.appendChild(texte(960, 290, "vers la gâche de la porte", "txt-p", "end"));
+      fil("A", "M304 137 H322 V156 H340"); fil("B", "M304 231 H322 V200 H340"); fil("C", "M304 325 H340");
+      fil("p1", "M420 178 H438 V220 H455"); fil("p2", "M420 330 H438 V280 H455");
+      fil("S", "M535 246 H594"); fil("S", "M626 246 H775");
+      pastille(o, 700, 272, 140, "vers la gâche");
       var inter = {};
-      [["A", 75], ["B", 175], ["C", 285]].forEach(function(e){
-        o.appendChild(texte(52, e[1] + 38, e[0], "txt txt-b"));
-        inter[e[0]] = interrupteur(o, 74, e[1], e[0]);
+      [["A", 104], ["B", 198], ["C", 292]].forEach(function(e){
+        o.appendChild(texte(240, e[1] + 38, e[0], "txt txt-b", "middle"));
+        inter[e[0]] = interrupteur(o, 268, e[1], e[0]);
       });
-      o.appendChild(s("rect", { x:120, y:188, width:46, height:20, rx:2, fill:"#e8d36a", transform:"rotate(-8 143 198)" }));
-      o.appendChild(texte(143, 203, "HS", "etiq-txt", "middle"));
-      o.appendChild(texte(48, 388, "Capteur B hors service : laisser son interrupteur à 0", "txt-p"));
-      var lampe = s("circle", { cx:530, cy:228, r:16, class:"lampe" });
-      o.appendChild(lampe); o.appendChild(texte(530, 266, "S", "txt txt-b", "middle"));
+      o.appendChild(s("rect", { x:306, y:250, width:42, height:18, rx:2, fill:"#e8d36a", transform:"rotate(-8 327 259)" }));
+      o.appendChild(texte(327, 264, "HS", "etiq-txt", "middle"));
+      pastille(o, 682, 322, 190, "Capteur B hors service :");
+      pastille(o, 682, 348, 190, "laisser l'interrupteur B à 0");
+      var lampe = s("circle", { cx:610, cy:246, r:16, class:"lampe" });
+      o.appendChild(lampe); o.appendChild(texte(610, 284, "S", "txt txt-b", "middle"));
       var pl = new Plateau(gp);
-      var z1 = pl.zone(240, 102, 90, 96, "porte logique n° 1 (entrées A et B)");
-      var z2 = pl.zone(240, 288, 90, 60, "porte logique n° 2 (entrée C)");
-      var z3 = pl.zone(400, 172, 90, 112, "porte logique n° 3 (sortie S)");
-      o.appendChild(texte(285, 96, "1", "txt-p", "middle")); o.appendChild(texte(285, 282, "2", "txt-p", "middle")); o.appendChild(texte(445, 166, "3", "txt-p", "middle"));
-      o.appendChild(s("rect", { x:30, y:416, width:540, height:132, rx:10, class:"boitier-2" }));
-      o.appendChild(texte(48, 438, "Portes logiques en vrac au fond du boîtier", "txt-p"));
+      var z1 = pl.zone(340, 130, 80, 96, "porte logique n° 1 (entrées A et B)");
+      var z2 = pl.zone(340, 300, 80, 60, "porte logique n° 2 (entrée C)");
+      var z3 = pl.zone(455, 190, 80, 112, "porte logique n° 3 (sortie S)");
+      o.appendChild(texte(380, 123, "1", "txt-p txt-b", "middle")); o.appendChild(texte(380, 294, "2", "txt-p txt-b", "middle")); o.appendChild(texte(495, 184, "3", "txt-p txt-b", "middle"));
+      // portes logiques en vrac dans le bac
       [["ET", "&", false], ["OU-X", "=1", false], ["NON", "1", true], ["OU", "≥1", false], ["NON-ET", "&", true]].forEach(function(gt, i){
-        pl.piece(90 + i * 104, 490, gt[0], "Porte " + gt[0], function(g){
+        pl.piece(285 + i * 108, 446, gt[0], "Porte " + gt[0], function(g){
           g.appendChild(s("rect", { x:-38, y:-30, width:76, height:60, rx:6, class:"fond" }));
           g.appendChild(texte(0, 2, gt[1], "piece-sym", "middle"));
           if(gt[2]) g.appendChild(s("circle", { cx:38, cy:-8, r:6, fill:"#263142", stroke:"#ffb627", "stroke-width":2 }));
@@ -831,7 +852,7 @@
         if(type === "OU-X") return a !== b ? 1 : 0;
         return 0;
       }
-      bouton(o, 650, 460, 260, 54, "Mettre sous tension", function(){
+      bouton(o, 380, 4, 240, 42, "Mettre sous tension", function(){
         var g1 = pl.valeur(z1), g2 = pl.valeur(z2), g3 = pl.valeur(z3);
         var A = inter.A.val, B = inter.B.val, C = inter.C.val;
         if(!g1 || !g2 || !g3) return J.essai(false, "Il manque encore des portes logiques dans le boîtier.", true);
@@ -856,44 +877,39 @@
     if(J.f("porte2")) return J.dire("L'armoire fonctionne, la porte est ouverte.");
     J.grosPlan("Armoire électrique de la porte", function(gp){
       var o = gp.c("objets");
-      o.appendChild(s("rect", { x:20, y:150, width:830, height:250, rx:10, class:"boitier" }));
+      fond(gp, "gp-armoire");
+      // organes de la chaîne d'énergie, sur la platine orange
       var flux = [];
       function fl(d){ var p = s("path", { d:d, class:"fil" }); o.appendChild(p); flux.push(p); }
-      fl("M150 250 H220"); fl("M95 290 V330"); fl("M330 250 H400"); fl("M520 250 H585");
-      o.appendChild(s("rect", { x:40, y:205, width:110, height:85, rx:6, fill:"#3a4655", stroke:"#8794a5", "stroke-width":2 }));
-      o.appendChild(texte(95, 240, "Alim.", "txt txt-b", "middle")); o.appendChild(texte(95, 262, "72 V", "txt-m", "middle"));
-      o.appendChild(s("rect", { x:45, y:330, width:100, height:56, rx:5, fill:"#2c5a3e", stroke:"#45d98f", "stroke-width":2 }));
-      o.appendChild(s("rect", { x:80, y:322, width:30, height:8, fill:"#45d98f" }));
-      o.appendChild(texte(95, 364, "Batterie", "txt txt-b", "middle"));
-      o.appendChild(s("rect", { x:220, y:205, width:110, height:85, rx:6, fill:"#2e3a52", stroke:"#62c6ff", "stroke-width":2 }));
-      o.appendChild(texte(275, 240, "Variateur", "txt txt-b", "middle")); o.appendChild(s("path", { d:"M245 262 q10 -14 20 0 t20 0", stroke:"#62c6ff", fill:"none", "stroke-width":2 }));
-      o.appendChild(s("rect", { x:400, y:210, width:120, height:76, rx:30, fill:"#7d8896", stroke:"#c3ccd6", "stroke-width":2 }));
-      o.appendChild(texte(460, 254, "Moteur", "txt txt-b", "middle"));
-      var r1 = s("g", { class:"tourne" }); r1.style.animationDuration = "1.2s"; r1.appendChild(engrenage(610, 250, 12, 4)); o.appendChild(r1);
-      var r2 = s("g", { class:"tourne inverse" }); r2.style.animationDuration = "3s"; r2.appendChild(engrenage(680, 250, 30, 4, "menee")); o.appendChild(r2);
-      o.appendChild(s("path", { d:"M680 190 H840 M680 310 H840", stroke:"#9aa6b2", "stroke-width":4, fill:"none" }));
-      o.appendChild(texte(800, 345, "Réducteur et courroie", "txt-p txt-b", "middle"));
-      // porte-fusible
-      o.appendChild(s("rect", { x:640, y:30, width:210, height:100, rx:8, class:"boitier-2" }));
-      o.appendChild(texte(745, 52, "Porte-fusible (10 A)", "txt-p", "middle"));
-      o.appendChild(s("rect", { x:680, y:70, width:14, height:36, fill:"#c3ccd6" })); o.appendChild(s("rect", { x:796, y:70, width:14, height:36, fill:"#c3ccd6" }));
-      var fus = s("g", { class:J.f("fusiblePose") ? "" : "cache" }, s("rect", { x:694, y:76, width:102, height:24, rx:6, fill:"#e8eef5", opacity:.85 }), s("line", { x1:700, y1:88, x2:790, y2:88, stroke:"#555", "stroke-width":2 }));
+      fl("M418 168 H435"); [178, 243, 308, 373].forEach(function(y){ fl("M480 " + y + " V" + (y + 15)); });
+      function organe(y, l1, l2){
+        o.appendChild(s("rect", { x:435, y:y, width:90, height:50, rx:6, fill:"rgba(18,24,33,.9)", stroke:"#8794a5", "stroke-width":2 }));
+        o.appendChild(s("text", { x:480, y:l2 ? y + 22 : y + 30, class:"txt txt-b", "text-anchor":"middle", style:"font-size:14px" }, l1));
+        if(l2) o.appendChild(s("text", { x:480, y:y + 40, class:"txt-m", "text-anchor":"middle", style:"font-size:12px" }, l2));
+      }
+      organe(128, "Alim.", "72 V"); organe(193, "Batterie"); organe(258, "Variateur"); organe(323, "Moteur"); organe(388, "Réducteur", "+ courroie");
+      var r1 = s("g", { class:"tourne" }); r1.style.animationDuration = "1.2s"; r1.appendChild(engrenage(372, 413, 12, 2)); o.appendChild(r1);
+      var r2 = s("g", { class:"tourne inverse" }); r2.style.animationDuration = "1.8s"; r2.appendChild(engrenage(402, 413, 18, 2, "menee")); o.appendChild(r2);
+      // porte-fusible (en haut à gauche de la platine)
+      o.appendChild(s("rect", { x:331, y:244, width:110, height:20, rx:10, fill:"rgba(6,8,11,.8)" }));
+      o.appendChild(s("text", { x:386, y:258, class:"txt-p", "text-anchor":"middle", style:"font-size:11px" }, "Fusible 10 A"));
+      var fus = s("g", { class:J.f("fusiblePose") ? "" : "cache" }, s("rect", { x:373, y:164, width:30, height:52, rx:7, fill:"#e8eef5", stroke:"#5a6676", "stroke-width":2 }), s("line", { x1:388, y1:170, x2:388, y2:210, stroke:"#555", "stroke-width":2 }));
       o.appendChild(fus);
-      objet(gp, 660, 60, 170, 56, { nom:"Porte-fusible", voir:function(){ J.dire(J.f("fusiblePose") ? "Le fusible est en place." : "Le porte-fusible est vide."); },
+      objet(gp, 350, 140, 75, 100, { nom:"Porte-fusible", voir:function(){ J.dire(J.f("fusiblePose") ? "Le fusible est en place." : "Le porte-fusible est vide."); },
         avec:{ fusible:function(){ J.retirer("fusible"); J.set("fusiblePose"); fus.setAttribute("class", ""); J.dire("Vous clipsez le fusible dans son support.", "ok"); } } });
       var pl = new Plateau(gp);
       // SOLUTION : alim -> Alimenter, batterie -> Stocker, variateur -> Distribuer, moteur -> Convertir, réducteur -> Transmettre
       var zones = [
-        ["Alimenter", pl.zone(30, 158, 130, 40, "fonction de l'alimentation")],
-        ["Distribuer", pl.zone(210, 158, 130, 40, "fonction du variateur")],
-        ["Convertir", pl.zone(395, 158, 130, 40, "fonction du moteur")],
-        ["Transmettre", pl.zone(700, 352, 130, 40, "fonction du réducteur")],
-        ["Stocker", pl.zone(160, 340, 130, 40, "fonction de la batterie")] ];
-      o.appendChild(texte(30, 438, "Étiquettes de fonction tombées au fond de l'armoire", "txt-p"));
+        ["Alimenter", pl.zone(530, 133, 122, 40, "fonction de l'alimentation")],
+        ["Stocker", pl.zone(530, 198, 122, 40, "fonction de la batterie")],
+        ["Distribuer", pl.zone(530, 263, 122, 40, "fonction du variateur")],
+        ["Convertir", pl.zone(530, 328, 122, 40, "fonction du moteur")],
+        ["Transmettre", pl.zone(530, 393, 122, 40, "fonction du réducteur")] ];
+      pastille(o, 122, 96, 230, "Étiquettes tombées de l'armoire");
       ["Transmettre", "Stocker", "Alimenter", "Convertir", "Distribuer"].forEach(function(f, i){
-        pl.piece(100 + i * 145, 486, f, "Étiquette " + f, dessinEtiquette(f, 130));
+        pl.piece(122, 146 + i * 62, f, "Étiquette " + f, dessinEtiquette(f, 130));
       });
-      bouton(o, 30, 40, 280, 50, "Réarmer le disjoncteur", function(){
+      bouton(o, 380, 506, 240, 46, "Réarmer le disjoncteur", function(){
         if(!J.f("fusiblePose")) return J.essai(false, "Rien ne se passe : le circuit est coupé, il manque le fusible.", true);
         if(zones.some(function(z){ return !z[1].occupant; })) return J.essai(false, "Consigne de sécurité : chaque organe doit porter son étiquette avant le réarmement.", true);
         if(zones.some(function(z){ return pl.valeur(z[1]) !== z[0]; })) return J.essai(false, "Le disjoncteur refuse de se réarmer : des fonctions sont mal identifiées.");
@@ -949,24 +965,20 @@
     if(!J.f("caisse")) return J.dire("Le réducteur du treuil est démonté : il manque les roues dentées. Elles doivent être dans la caisse de pièces… fermée par un cadenas.");
     J.grosPlan("Réducteur du treuil", function(gp){
       var o = gp.c("objets");
-      o.appendChild(s("rect", { x:30, y:150, width:170, height:120, rx:20, fill:"#5d6977", stroke:"#a8b4c2", "stroke-width":3 }));
-      o.appendChild(texte(115, 216, "Moteur", "txt txt-b", "middle"));
-      o.appendChild(s("rect", { x:200, y:202, width:120, height:16, fill:"#a8b4c2" }));
-      o.appendChild(s("circle", { cx:880, cy:210, r:90, fill:"#3a4655", stroke:"#93a1b3", "stroke-width":3 }));
-      o.appendChild(texte(880, 216, "Tambour", "txt txt-b", "middle"));
-      o.appendChild(s("rect", { x:620, y:202, width:180, height:16, fill:"#a8b4c2" }));
-      o.appendChild(texte(320, 82, "arbre du moteur (menant)", "txt-p", "middle"));
-      o.appendChild(texte(620, 82, "arbre du tambour (mené)", "txt-p", "middle"));
+      fond(gp, "gp-treuil");
+      pastille(o, 185, 182, 110, "Moteur");
+      pastille(o, 755, 172, 110, "Tambour");
+      pastille(o, 375, 158, 200, "arbre du moteur (menant)");
+      pastille(o, 605, 158, 200, "arbre du tambour (mené)");
       var pl = new Plateau(gp);
-      var zA = pl.zone(220, 90, 200, 240, "arbre du moteur");
-      var zB = pl.zone(520, 90, 200, 240, "arbre du tambour");
-      o.appendChild(s("rect", { x:10, y:350, width:980, height:205, rx:10, fill:"#3a2c16", stroke:"#6a5226", "stroke-width":3 }));
-      o.appendChild(texte(28, 372, "Caisse de pièces : roues dentées", "txt-p"));
+      var zA = pl.zone(290, 175, 170, 200, "arbre du moteur");
+      var zB = pl.zone(520, 175, 170, 200, "arbre du tambour");
+      pastille(o, 130, 418, 220, "Caisse de pièces : roues dentées");
       var roues = [];
       [15, 20, 30, 40, 50, 75].forEach(function(z, i){
         var t = s("g", { class:"tourne" + (i % 2 ? " inverse" : "") }); t.style.animationDuration = (z / 10) + "s";
         t.appendChild(engrenage(0, 0, z, 2.1));
-        var p = pl.piece([95, 225, 375, 540, 710, 885][i], 440, z, "Roue dentée de " + z + " dents", function(g){
+        var p = pl.piece([95, 225, 375, 540, 710, 885][i], 545 - (z * 1.05 + 30), z, "Roue dentée de " + z + " dents", function(g){
           g.appendChild(s("circle", { r:z * 1.05 + 6, fill:"transparent" }));
           g.appendChild(t);
           g.appendChild(s("rect", { x:-30, y:z * 1.05 + 6, width:60, height:22, rx:4, fill:"#0b0e12", opacity:.9 }));
@@ -995,44 +1007,43 @@
     if(J.f("degel") || J.f("porte5")) return J.dire("Le chauffage maintient 20 °C. Il fait enfin bon.");
     J.grosPlan("Thermostat du chauffage", function(gp){
       var o = gp.c("objets"), fleche = gp.fleche;
-      o.appendChild(s("rect", { x:30, y:30, width:370, height:250, rx:12, fill:"#e8eef5", stroke:"#8794a5", "stroke-width":3 }));
-      o.appendChild(texte(48, 58, "Thermostat tout ou rien", "etiq-txt"));
-      o.appendChild(texte(127, 88, "Seuil bas (allumage)", "etiq-txt etiq-p", "middle"));
-      o.appendChild(texte(303, 88, "Seuil haut (extinction)", "etiq-txt etiq-p", "middle"));
-      var bas = molette(o, 52, 98, { min:15, max:25, pas:.5, val:17, largeur:150, nom:"seuil bas", format:function(v){ return format1(v) + " °C"; } });
-      var haut = molette(o, 228, 98, { min:15, max:25, pas:.5, val:23, largeur:150, nom:"seuil haut", format:function(v){ return format1(v) + " °C"; } });
+      fond(gp, "gp-thermostat");
+      // réglages, en haut à gauche de l'écran
+      o.appendChild(s("text", { x:250, y:150, class:"txt txt-b", style:"font-size:13px" }, "Thermostat tout ou rien"));
+      o.appendChild(s("text", { x:305, y:168, class:"txt-p", "text-anchor":"middle", style:"font-size:10.5px" }, "Seuil bas (allumage)"));
+      o.appendChild(s("text", { x:430, y:168, class:"txt-p", "text-anchor":"middle", style:"font-size:10.5px" }, "Seuil haut (extinction)"));
+      var bas = molette(o, 250, 174, { min:15, max:25, pas:.5, val:17, largeur:110, nom:"seuil bas", format:function(v){ return format1(v) + " °C"; } });
+      var haut = molette(o, 375, 174, { min:15, max:25, pas:.5, val:23, largeur:110, nom:"seuil haut", format:function(v){ return format1(v) + " °C"; } });
       var mode = "ouverte";
-      o.appendChild(texte(48, 250, "Mode :", "etiq-txt"));
-      var bMode = bouton(o, 110, 224, 270, 40, "Boucle ouverte", function(){
+      var bMode = bouton(o, 250, 274, 235, 32, "Boucle ouverte", function(){
         mode = mode === "ouverte" ? "fermée" : "ouverte";
         bMode.querySelector("text").textContent = "Boucle " + mode;
       }, "");
-      // schéma de régulation
-      o.appendChild(s("rect", { x:420, y:30, width:550, height:250, rx:12, fill:"#101820", stroke:"#3a4757", "stroke-width":2 }));
-      o.appendChild(texte(440, 56, "Schéma de régulation (collé dans le capot)", "txt-p txt-b"));
-      function bloc(x, y, t){ o.appendChild(s("rect", { x:x, y:y, width:130, height:44, rx:6, fill:"#263142", stroke:"#6b7a8d", "stroke-width":2 })); o.appendChild(texte(x + 65, y + 27, t, "txt-p txt-b", "middle")); }
-      bloc(450, 80, "Thermostat"); bloc(800, 80, "Radiateurs"); bloc(800, 200, "Voiture");
-      ["M580 102 H800", "M865 124 V200", "M800 222 H690", "M540 222 H515 V124"].forEach(function(d){ o.appendChild(s("path", { d:d, fill:"none", stroke:"#ffb627", "stroke-width":3, "marker-end":fleche })); });
-      o.appendChild(s("rect", { x:540, y:196, width:150, height:52, rx:8, class:"zone" }));
-      var sondeDessin = s("g", { class:J.f("sondePosee") ? "" : "cache" }, s("rect", { x:544, y:200, width:142, height:44, rx:7, fill:"#263142", stroke:"#ffb627", "stroke-width":2 }), texte(625, 228, "Sonde", "piece-txt", "middle"));
-      var ic = ICONES.temp(); deplacer(ic, 570, 222); sondeDessin.appendChild(ic);
+      // schéma de régulation, en haut à droite de l'écran
+      o.appendChild(texte(600, 147, "Schéma de régulation", "txt-p txt-b", "middle"));
+      function bloc(x, y, t){ o.appendChild(s("rect", { x:x, y:y, width:90, height:34, rx:6, fill:"#263142", stroke:"#6b7a8d", "stroke-width":2 })); o.appendChild(s("text", { x:x + 45, y:y + 22, class:"txt-p txt-b", "text-anchor":"middle", style:"font-size:12px" }, t)); }
+      bloc(500, 158, "Thermostat"); bloc(610, 158, "Radiateurs"); bloc(610, 244, "Voiture");
+      ["M590 175 H607", "M655 192 V241", "M610 261 H593", "M545 244 V195"].forEach(function(d){ o.appendChild(s("path", { d:d, fill:"none", stroke:"#ffb627", "stroke-width":2.5, "marker-end":fleche })); });
+      o.appendChild(s("rect", { x:500, y:244, width:90, height:34, rx:6, class:"zone" }));
+      var sondeDessin = s("g", { class:J.f("sondePosee") ? "" : "cache" }, s("rect", { x:502, y:246, width:86, height:30, rx:6, fill:"#263142", stroke:"#ffb627", "stroke-width":2 }), s("text", { x:556, y:266, class:"piece-txt", "text-anchor":"middle", style:"font-size:12px" }, "Sonde"));
+      var ic = ICONES.temp(); deplacer(ic, 516, 261); sondeDessin.appendChild(ic);
       o.appendChild(sondeDessin);
-      var legende = texte(615, 268, J.f("sondePosee") ? "" : "emplacement vide", "txt-p", "middle");
+      var legende = texte(545, 296, J.f("sondePosee") ? "" : "emplacement vide", "txt-p", "middle");
       o.appendChild(legende);
-      objet(gp, 536, 192, 158, 60, { nom:"Emplacement vide du schéma", voir:function(){ J.dire(J.f("sondePosee") ? "La sonde est branchée : le thermostat reçoit la température de la voiture." : "Un connecteur pend dans le vide : il manque un élément ici."); },
+      objet(gp, 496, 240, 98, 42, { nom:"Emplacement vide du schéma", voir:function(){ J.dire(J.f("sondePosee") ? "La sonde est branchée : le thermostat reçoit la température de la voiture." : "Un connecteur pend dans le vide : il manque un élément ici."); },
         avec:{ sonde:function(){ J.retirer("sonde"); J.set("sondePosee"); sondeDessin.setAttribute("class", ""); legende.textContent = ""; J.dire("Vous branchez la sonde : le thermostat peut maintenant mesurer la température.", "ok"); } } });
-      // écran de simulation
-      o.appendChild(s("rect", { x:30, y:300, width:690, height:240, rx:10, fill:"#0b0e12", stroke:"#3a4757", "stroke-width":2 }));
-      function yT(t){ return 320 + (26 - t) / 22 * 170; }
-      [[6, "6 °C"], [19, "19 °C"], [21, "21 °C"]].forEach(function(l){
-        o.appendChild(s("line", { x1:90, x2:710, y1:yT(l[0]), y2:yT(l[0]), stroke:"#5a6676", "stroke-dasharray":"5 5" }));
-        o.appendChild(texte(40, yT(l[0]) + 4, l[1], "txt-p"));
+      // courbe de simulation, en bas de l'écran
+      o.appendChild(s("line", { x1:245, x2:705, y1:316, y2:316, stroke:"#3a4757" }));
+      function yT(t){ return 324 + (26 - t) / 22 * 88; }
+      [[6, "6 °C", 4], [19, "19 °C", 11], [21, "21 °C", -2]].forEach(function(l){
+        o.appendChild(s("line", { x1:290, x2:702, y1:yT(l[0]), y2:yT(l[0]), stroke:"#5a6676", "stroke-dasharray":"5 5" }));
+        o.appendChild(texte(248, yT(l[0]) + l[2], l[1], "txt-p"));
       });
-      o.appendChild(texte(40, 522, "chauffe", "txt-p"));
+      o.appendChild(texte(248, 434, "chauffe", "txt-p"));
       var courbeT = s("polyline", { class:"courbe-t" }), courbeC = s("polyline", { class:"courbe-c" });
       o.appendChild(courbeT); o.appendChild(courbeC);
       var enCours = false;
-      bouton(o, 740, 470, 230, 54, "Lancer le chauffage", function(){
+      bouton(o, 355, 462, 290, 40, "Lancer le chauffage", function(){
         if(enCours) return;
         var b = bas.valeur(), hh = haut.valeur(), sonde = J.f("sondePosee");
         var T = 6, on = false, pts = [], cmd = [], bascules = 0, mini = 99, maxi = -99;
@@ -1043,7 +1054,7 @@
           if(on !== avant) bascules++;
           T += on ? .2 : -.1;
           if(k > 120){ mini = Math.min(mini, T); maxi = Math.max(maxi, T); }
-          pts.push((90 + k * 3.1).toFixed(1) + "," + yT(Math.max(4, Math.min(26, T))).toFixed(1)); cmd.push((90 + k * 3.1).toFixed(1) + "," + (on ? 508 : 526));
+          pts.push((290 + k * 2.06).toFixed(1) + "," + yT(Math.max(4, Math.min(26, T))).toFixed(1)); cmd.push((290 + k * 2.06).toFixed(1) + "," + (on ? 422 : 436));
         }
         enCours = true;
         var n = 0;
@@ -1146,15 +1157,16 @@
     if(!J.f("compresseur")) return J.dire("Le levier du frein est inerte : le manomètre indique 0 bar. Ce frein est pneumatique, et son compresseur est à l'arrêt. Le tableau des disjoncteurs est à gauche du pupitre.");
     J.grosPlan("Frein d'urgence", function(gp){
       var o = gp.c("objets");
-      o.appendChild(s("rect", { x:150, y:30, width:700, height:500, rx:16, fill:"#3a1414", stroke:"#ff5f56", "stroke-width":5 }));
-      o.appendChild(texte(500, 76, "FREIN D'URGENCE · VERROUILLÉ", "txt txt-b", "middle"));
-      o.appendChild(texte(500, 104, "Saisir le code, une lettre sous chaque symbole", "txt-p", "middle"));
+      fond(gp, "gp-frein");
+      pastille(o, 500, 26, 430, "Verrouillé : une lettre dans chaque fenêtre, sous son symbole");
       var lettres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
       var roues = ORDRE_SYMBOLES.map(function(sy, i){
-        o.appendChild(texte(282 + i * 110, 152, sy, "sym-grand", "middle"));
-        return roue(o, 254 + i * 110, 166, { valeurs:lettres, nom:"lettre sous le symbole " + sy });
+        var cx = [256, 377, 500, 623, 744][i];
+        o.appendChild(s("rect", { x:cx - 22, y:76, width:44, height:38, rx:8, fill:"rgba(6,8,11,.72)" }));
+        o.appendChild(texte(cx, 106, sy, "sym-grand", "middle"));
+        return roueFenetre(o, cx, 134, { valeurs:lettres, nom:"lettre sous le symbole " + sy });
       });
-      bouton(o, 330, 400, 340, 64, "Tirer le frein d'urgence", function(){
+      bouton(o, 330, 494, 340, 50, "Tirer le frein d'urgence", function(){
         var mot = roues.map(function(r){ return r.valeur(); }).join("");
         // SOLUTION : F R E I N
         if(mot !== "FREIN") return J.essai(false, "Verrou refusé : le levier ne descend pas.");
@@ -1197,7 +1209,7 @@
       if(msg) J.dire(msg, "ok");
     },
     retirer:function(id){ etat.inv = etat.inv.filter(function(x){ return x !== id; }); if(enMain === id) lacher(); sauver(); majInventaire(); },
-    dire:function(html, type){ if(!el.msg) return; el.msg.className = "dialogue-msg" + (type ? " " + type : ""); el.msg.innerHTML = html; },
+    dire:function(html, type){ dire(html, type); },
     zoom:function(titre, html){ ouvrirFiche(titre, html); },
     grosPlan:function(titre, construire){ ouvrirGrosPlan(titre, construire); },
     fermerGP:function(){ fermerGrosPlan(); },
@@ -1285,21 +1297,88 @@
     setTimeout(function(){ el.cadre.classList.remove("reperer"); }, 1600);
   }
 
-  /* ---------- Écran : scène + inventaire + dialogue ---------- */
+  /* ---------- Écran : bandeau (retour + inventaire), scène, bulle de message ----------
+     En jeu (avecInventaire), les messages s'affichent dans une bulle par-dessus la scène,
+     près de l'endroit cliqué ; sous la scène ne reste que le nom de la voiture et l'objectif.
+     À l'accueil et à l'arrivée, le texte reste dans le cadre de dialogue, sous la scène. */
   function ecran(svg, nom, message, avecInventaire, boutons){
     el.jeu.innerHTML = "";
     el.cadre = h("div", { class:"cadre" }, svg);
     el.svg = svg;
-    el.msg = h("p", { class:"dialogue-msg", html:message || "" });
     el.objectif = h("div", { class:"objectif" });
+    el.gp = null; el.fiche = null; el.bulle = null; el.retour = null;
+    if(avecInventaire){
+      el.retour = h("button", { class:"btn-retour", type:"button", onclick:retour }, "← Retour");
+      el.inv = h("div", { class:"inventaire", role:"toolbar", "aria-label":"Inventaire" });
+      el.jeu.appendChild(h("div", { class:"bandeau" }, el.retour, el.inv));
+      el.bulleTxt = h("p", { class:"bulle-txt" });
+      el.bulle = h("div", { class:"bulle", role:"status", "aria-live":"polite" },
+        h("button", { class:"bulle-fermer", type:"button", "aria-label":"Fermer le message", onclick:cacherBulle }, "×"), el.bulleTxt);
+      el.cadre.appendChild(el.bulle);
+      el.cadre.addEventListener("pointerdown", function(e){
+        var r = el.cadre.getBoundingClientRect();
+        dernierClic = { x:e.clientX - r.left, y:e.clientY - r.top, t:Date.now() };
+        if(!el.bulle.contains(e.target)) cacherBulle();
+      }, true);
+      el.msg = null;
+    } else {
+      el.inv = null;
+      el.msg = h("p", { class:"dialogue-msg", html:message || "" });
+    }
     el.jeu.appendChild(el.cadre);
-    el.inv = avecInventaire ? h("div", { class:"inventaire", role:"toolbar", "aria-label":"Inventaire" }) : null;
-    if(el.inv) el.jeu.appendChild(el.inv);
     el.jeu.appendChild(h("div", { class:"dialogue" },
-      h("div", { class:"dialogue-txt", role:"status", "aria-live":"polite" }, h("div", { class:"dialogue-nom" }, nom), el.msg, el.objectif),
+      h("div", { class:"dialogue-txt" }, h("div", { class:"dialogue-nom" }, nom), el.msg, el.objectif),
       boutons ? h("div", { class:"dialogue-actions" }, boutons) : null));
-    el.gp = null; el.fiche = null;
+    if(avecInventaire && message) dire(message);
+    majRetour();
     window.scrollTo(0, 0);
+  }
+
+  // Bulle semi-transparente : placée sous (ou au-dessus de) l'endroit cliqué, dans le cadre de la scène
+  var dernierClic = null;
+  function dire(html, type){
+    if(el.msg){ el.msg.className = "dialogue-msg" + (type ? " " + type : ""); el.msg.innerHTML = html; return; }
+    if(!el.bulle) return;
+    el.bulleTxt.className = "bulle-txt" + (type ? " " + type : "");
+    el.bulleTxt.innerHTML = html;
+    var b = el.bulle, W = el.cadre.clientWidth, H = el.cadre.clientHeight;
+    b.classList.remove("visible", "large");
+    b.style.left = b.style.top = "";
+    if(W < 560){ b.classList.add("large"); }
+    else {
+      var x = W / 2, y = H * .78, ae = document.activeElement;
+      if(dernierClic && Date.now() - dernierClic.t < 1500){ x = dernierClic.x; y = dernierClic.y; }
+      else if(ae && ae !== document.body && el.cadre.contains(ae) && ae.getBoundingClientRect){
+        var r = ae.getBoundingClientRect(), rc = el.cadre.getBoundingClientRect();
+        x = r.left + r.width / 2 - rc.left; y = r.top + r.height / 2 - rc.top;
+      }
+      b.style.left = "0px"; b.style.top = "0px";
+      var bw = b.offsetWidth, bh = b.offsetHeight;
+      var left = Math.max(10, Math.min(W - bw - 10, x - bw / 2));
+      var top = y + 22 + bh <= H - 10 ? y + 22 : Math.max(10, y - 22 - bh);
+      b.style.left = left + "px"; b.style.top = top + "px";
+    }
+    void b.offsetWidth;
+    b.classList.add("visible");
+  }
+  function cacherBulle(){ if(el.bulle) el.bulle.classList.remove("visible"); }
+
+  // Bouton « Retour » du bandeau : ferme la fiche ou le gros plan ouvert, sinon revient dans la voiture précédente
+  function retour(){
+    if(el.fiche){ if(!el.fiche.classList.contains("bloque")) fermerFiche(); return; }
+    if(el.gp) return fermerGrosPlan();
+    if(enJeu && etat.voiture > 0){ lacher(); entrer(etat.voiture - 1); }
+  }
+  function majRetour(){
+    if(!el.retour) return;
+    var t, actif = true;
+    if(el.fiche){ t = "Fermer la fenêtre"; actif = !el.fiche.classList.contains("bloque"); }
+    else if(el.gp) t = "Quitter le gros plan";
+    else if(enJeu && etat.voiture > 0) t = "Revenir dans la " + VOITURES[etat.voiture - 1].titre.toLowerCase();
+    else { t = "Pas de voiture avant celle-ci"; actif = false; }
+    el.retour.title = t;
+    el.retour.setAttribute("aria-label", "Retour : " + t.charAt(0).toLowerCase() + t.slice(1));
+    el.retour.disabled = !actif;
   }
 
   function sceneVoiture(i){
@@ -1311,10 +1390,9 @@
     return sc.svg;
   }
 
-  // Décor commun : l'illustration de la voiture, la porte arrière (bord gauche) et la porte avant (v.porte)
+  // Décor commun : l'illustration de la voiture et la porte avant (v.porte) ; le retour se fait par le bandeau
   function decorVoiture(sc, i, v){
     fond(sc, v.image);
-    porteArriere(sc, i);
     var p = v.porte;
     if(!p) return;
     var d = sc.c("decor"), ouverte = J.f("porte" + (i + 1)), anim = animPorte === i;
@@ -1342,16 +1420,6 @@
       else J.dire(v.porteFermee);
     });
     sc.c("objets").appendChild(zone);
-  }
-  function porteArriere(sc, i){
-    if(i === 0) return;
-    var g = s("g", { class:"hot porte-arriere" },
-      s("rect", { x:0, y:170, width:40, height:250, rx:0, class:"bande-retour" }),
-      s("path", { d:"M27 280 L12 292 L27 304", fill:"none", stroke:"#e7edf4", "stroke-width":3 }),
-      texte(20, 336, String(i), "txt-p", "middle"),
-      s("rect", { x:0, y:170, width:40, height:250, class:"zone-hot" }));
-    cliquable(g, "Revenir dans la " + VOITURES[i - 1].titre.toLowerCase(), function(){ lacher(); entrer(i - 1); });
-    sc.c("objets").appendChild(g);
   }
   // Obscurité : seul le faisceau de la lampe éclaire ; il suit le pointeur
   function obscurite(sc){
@@ -1454,12 +1522,13 @@
     sc.svg.setAttribute("aria-label", "Gros plan : " + titre);
     sc.c("decor").appendChild(s("rect", { x:0, y:0, width:1000, height:560, fill:"#0f141b" }));
     construire(sc);
-    var retour = h("button", { class:"gp-retour", type:"button", onclick:function(){ fermerGrosPlan(); } }, "← Retour");
-    el.gp = h("div", { class:"gros-plan", role:"dialog", "aria-label":titre }, sc.svg, retour, h("span", { class:"gp-titre" }, titre));
-    el.cadre.appendChild(el.gp);
-    retour.focus();
+    el.gp = h("div", { class:"gros-plan", role:"dialog", "aria-label":titre }, sc.svg, h("span", { class:"gp-titre" }, titre));
+    el.cadre.insertBefore(el.gp, el.bulle || null);
+    cacherBulle();
+    majRetour();
+    if(el.retour) el.retour.focus();
   }
-  function fermerGrosPlan(){ if(el.gp){ el.gp.remove(); el.gp = null; } }
+  function fermerGrosPlan(){ if(el.gp){ el.gp.remove(); el.gp = null; } majRetour(); }
   function ouvrirFiche(titre, html, sombre, contenu){
     fermerFiche();
     var f = contenu || h("div", { class:"fiche" + (sombre ? " sombre" : ""), role:"dialog", "aria-label":titre },
@@ -1470,9 +1539,10 @@
     el.fiche = v;
     el.cadre.appendChild(v);
     var b = v.querySelector(".fermer"); if(b) b.focus();
+    majRetour();
     return v;
   }
-  function fermerFiche(){ if(el.fiche){ el.fiche.remove(); el.fiche = null; } }
+  function fermerFiche(){ if(el.fiche){ el.fiche.remove(); el.fiche = null; } majRetour(); }
   document.addEventListener("keydown", function(e){
     if(e.key !== "Escape") return;
     if(el.fiche){ if(!el.fiche.classList.contains("bloque")) fermerFiche(); return; }
@@ -1485,6 +1555,7 @@
     var dec = h("div", { class:"decompte" }, String(DUREE_BLOCAGE));
     var v = ouvrirFiche("", "", false, h("div", { class:"blocage", role:"alert" }, h("div", { class:"feu" }), h("p", null, "Trois erreurs d'affilée : signal rouge."), dec, h("p", null, "Profitez-en pour vérifier votre raisonnement.")));
     v.classList.add("bloque");
+    majRetour();
     var t = setInterval(function(){
       var reste = Math.ceil((bloqueJusqua - Date.now()) / 1000);
       if(reste <= 0){ clearInterval(t); if(el.fiche === v) fermerFiche(); return; }
@@ -1568,7 +1639,7 @@
     memoire += " Pour changer de poste : bouton « Sauvegarder » pendant le jeu (un code et un fichier), puis « Charger une sauvegarde » ici.";
     el.jeu.appendChild(h("div", { class:"panneau-regles" },
       regle("Fouiller", "Survolez le décor : ce qui s'encadre peut être examiné. Le bouton « Repérer » montre un instant toutes les zones cliquables."),
-      regle("Inventaire", "Les objets trouvés vont dans l'inventaire, sous la scène. Cliquez sur un objet pour le prendre en main, puis sur l'endroit où l'utiliser."),
+      regle("Inventaire", "Les objets trouvés vont dans l'inventaire, dans le bandeau au-dessus de la scène. Cliquez sur un objet pour le prendre en main, puis sur l'endroit où l'utiliser."),
       regle("Allers-retours", "Une fois ouvertes, les portes le restent : on peut revenir dans une voiture précédente (porte de gauche, ou plan du train en haut)."),
       regle("Signal rouge", "Trois erreurs d'affilée sur une énigme : 20 secondes de blocage."),
       regle("Indices", "Deux indices par étape, proposés après 3 puis 6 minutes de recherche. Chacun ajoute 2 minutes au chronomètre."),
