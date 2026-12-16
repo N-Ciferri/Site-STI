@@ -268,6 +268,11 @@ button{ font:inherit; }
 .saisie-num{ width:100%; height:100%; box-sizing:border-box; font-family:var(--mono); font-size:20px; font-weight:700; text-align:center; background:#0b1a10; color:#7dffb0; border:2px solid #2c4a35; border-radius:6px; padding:0 6px; }
 .saisie-num::placeholder{ color:#3f6b4f; }
 .saisie-num:focus{ outline:3px solid var(--bleu); outline-offset:1px; }
+
+/* Textes du jeu non sélectionnables */
+.anti-copie, .anti-copie *{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.anti-copie input, .anti-copie textarea{ -webkit-user-select:text; user-select:text; }
+.anti-copie .code-sauvegarde, .anti-copie .copiable, .anti-copie .copiable *{ -webkit-user-select:all; user-select:all; }
 </style>
 </head>
 <body class="escape">
@@ -1867,6 +1872,17 @@ window.EscapeStockage = window.EscapeStockage || window.EscapeStockageLocal;
       h("span", { class:"hud-titre" }, "Le dernier train"), el.plan, h("div", { class:"hud-infos" }, el.chrono, el.reperer, el.carnet, el.sauve))));
     el.jeu = h("main", { class:"jeu" });
     racine.appendChild(el.jeu);
+    // Textes du jeu non copiables (pas de sélection, de copier ni de clic droit « Rechercher »),
+    // sauf les champs de saisie et le code de sauvegarde
+    racine.classList.add("anti-copie");
+    function libre(t){ return t && t.closest && t.closest("input, textarea, .code-sauvegarde, .copiable"); }
+    ["copy", "cut", "contextmenu", "dragstart", "selectstart"].forEach(function(ev){
+      racine.addEventListener(ev, function(e){
+        var t = e.target && e.target.nodeType === 3 ? e.target.parentNode : e.target;
+        if(ev === "copy" || ev === "cut"){ var sel = window.getSelection && window.getSelection(); t = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode) : t; if(document.activeElement && libre(document.activeElement)) return; }
+        if(!libre(t)) e.preventDefault();
+      });
+    });
   }
   function accessible(k){ return k === 0 || !!etat.f["porte" + k]; }
   function majPlan(){

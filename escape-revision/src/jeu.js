@@ -1470,6 +1470,17 @@
       h("span", { class:"hud-titre" }, "Le dernier train"), el.plan, h("div", { class:"hud-infos" }, el.chrono, el.reperer, el.carnet, el.sauve))));
     el.jeu = h("main", { class:"jeu" });
     racine.appendChild(el.jeu);
+    // Textes du jeu non copiables (pas de sélection, de copier ni de clic droit « Rechercher »),
+    // sauf les champs de saisie et le code de sauvegarde
+    racine.classList.add("anti-copie");
+    function libre(t){ return t && t.closest && t.closest("input, textarea, .code-sauvegarde, .copiable"); }
+    ["copy", "cut", "contextmenu", "dragstart", "selectstart"].forEach(function(ev){
+      racine.addEventListener(ev, function(e){
+        var t = e.target && e.target.nodeType === 3 ? e.target.parentNode : e.target;
+        if(ev === "copy" || ev === "cut"){ var sel = window.getSelection && window.getSelection(); t = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode) : t; if(document.activeElement && libre(document.activeElement)) return; }
+        if(!libre(t)) e.preventDefault();
+      });
+    });
   }
   function accessible(k){ return k === 0 || !!etat.f["porte" + k]; }
   function majPlan(){
