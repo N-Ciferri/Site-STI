@@ -121,9 +121,10 @@ const num=s=>{s=String(s??"").replace(/[\s\u00a0\u202f]/g,"").replace(",",".");r
 const fr=(x,d=1)=>Number.isFinite(x)?x.toLocaleString("fr-FR",{maximumFractionDigits:d,minimumFractionDigits:0}):"–";
 const u0=u=>{u=u.split(",")[0];return /^h d/.test(u)?"h":u==="kg ou L"?"L":u==="indice ou classe"?"indice":u==="0 à 1"?"de 0 à 1":u};
 const crit=(type)=>({type,nom:"",u:"",sens:0,coef:0,why:"",flux:"",e0:"",e4:"",v:["","",""]});
-const neuf=()=>({etape:0,nom:"",code:"",eq:"1",pl:"1",mode:"auto",carte:0,cote:"",prod:[0,1,2].map(()=>({nom:"",prix:"",src:"",ok:{}})),crit:[{...crit("prix"),nom:"Prix",u:"€"},crit("perf"),crit("env"),{...crit("qual"),u:"note"}],prono:"",essai:"",rates:0,calc:false,vu:false,imp:0,impProno:"",impVu:false,impTxt:"",reco:"",car:"",malgre:"",bilan:"",auto:"------",relu:""});
+const neuf=()=>({etape:0,nom:"",code:"",eq:"1",pl:"1",mode:"auto",carte:0,cote:"",prod:[0,1,2].map(()=>({nom:"",prix:"",src:"",ok:{}})),crit:[{...crit("prix"),nom:"Prix",u:"€"},crit("perf"),crit("env"),{...crit("qual"),u:"note"}],prono:"",essai:"",rates:0,calc:false,vu:false,imp:0,impProno:"",impVu:false,impTxt:"",reco:"",car:"",malgre:"",bilan:"",auto:"------",relu:"",ideal:["","","","","",""],idealComp:"",idealSol:""});
 let S=neuf(), errs=[], sim=null;
 function greffe(d){const n=neuf();if(!d||typeof d!=="object")return n;for(const k in n)if(typeof d[k]===typeof n[k]&&!Array.isArray(n[k]))n[k]=d[k];
+ if(Array.isArray(d.ideal))n.ideal=[0,1,2,3,4,5].map(j=>String(d.ideal[j]??""));
  if(Array.isArray(d.prod)&&d.prod.length===3)n.prod=d.prod.map(p=>({nom:String(p?.nom??""),prix:String(p?.prix??""),src:String(p?.src??""),ok:p?.ok&&typeof p.ok==="object"?p.ok:{}}));
  if(Array.isArray(d.crit)&&d.crit.length>=4&&d.crit.length<=6){const T=["prix","perf","env","qual"];n.crit=d.crit.map((c,i)=>{const m=crit(T[i]||"libre");for(const k in m)if(k!=="type"&&k!=="v"&&typeof c?.[k]===typeof m[k])m[k]=c[k];if(Array.isArray(c?.v))m.v=[0,1,2].map(j=>String(c.v[j]??""));return m})}
  if(!CARTES[n.carte-1])n.carte=0;n.etape=Math.max(0,Math.min(6,n.etape|0));if(!IMP[n.imp])n.imp=0;return n}
@@ -168,9 +169,32 @@ function manque(e){const m=[];
  if(e===5){if(!S.impProno)m.push("Réponds à la question avant d'appliquer l'imprévu.");else if(!S.impVu)m.push("Applique l'imprévu.");else if(!S.impTxt.trim())m.push("Explique ce qui change dans le classement.")}
  return m}
 const atteint=()=>{let i=0;while(i<6&&!manque(i).length)i++;return i};
-const bareme=()=>`<details class="bloc noprint"><summary><b>Comment je suis noté</b></summary><ul style="margin:10px 0">${GRILLE.map(g=>`<li><b>${g[0]}, ${g[1]} points :</b> ${g[2]}</li>`).join("")}</ul><p class="aide">Non atteint : 0. Partiel : la moitié des points. Atteint : 80 %. Maîtrisé : tous les points.</p></details>`;
+const bareme=()=>`<details class="bloc noprint"><summary><b>Comment je suis noté</b></summary><ul style="margin:10px 0">${GRILLE.map(g=>`<li><b>${g[0]}, ${g[1]} points :</b> ${g[2]}</li>`).join("")}</ul><p class="aide">Non atteint : 0. Partiel : la moitié des points. Atteint : 80 %. Maîtrisé : tous les points.</p><p class="aide"><b>Défi bonus, + 1 point :</b> pour ceux qui ont terminé leur fiche, concevoir le produit idéal qui battrait les 3 autres, avec un compromis réaliste et une solution technique.</p></details>`;
+/* défi bonus : le produit idéal, classé face aux produits réels retenus */
+const finie=()=>!!(S.reco&&S.car.trim()&&S.malgre.trim()&&S.bilan.trim());
+function ideal(){const m=modele(),r=calcule(m),ok=r.ok,crit=m.crit.map((c,k)=>({...c,x:num(S.ideal[k])}));
+ const manquant=crit.filter(c=>!Number.isFinite(c.x)||c.x<0||c.type==="qual"&&c.x>4).map(c=>c.nom);if(manquant.length)return{manquant};
+ const notes=crit.map(c=>{const v=c.type==="prix"?m.prix:c.v;if(c.type==="qual")return[...v.map((x,i)=>ok[i]?x:NaN),c.x];const e=[...v.filter((x,i)=>ok[i]),c.x],a=Math.min(...e),b=Math.max(...e),f=x=>a===b?4:c.sens>0?4*(x-a)/(b-a):4*(b-x)/(b-a);return[...v.map((x,i)=>ok[i]?f(x):NaN),f(c.x)]});
+ const tot=[0,1,2,3].map(i=>i<3&&!ok[i]?NaN:crit.reduce((s,c,k)=>s+c.coef*notes[k][i],0));
+ const hb=crit.find(c=>c.type==="prix").x>m.bud;
+ const partout=crit.every((c,k)=>notes[k][3]>=Math.max(...notes[k].slice(0,3).filter(Number.isFinite))-1e-9);
+ const rang=1+tot.slice(0,3).filter(t=>Number.isFinite(t)&&t>tot[3]+1e-9).length;
+ return{crit,tot,hb,partout,rang,max:4*crit.reduce((s,c)=>s+c.coef,0),g:r.ordre[0],bud:m.bud}}
+function bonusRes(){const z=ideal();if(z.manquant)return`Entre une valeur pour : ${z.manquant.map(esc).join(", ")}.`;
+ if(z.hb)return`<span class="alerte">Ton produit idéal coûte plus que le budget (${fr(z.bud,2)} €) : il serait écarté.</span>`;
+ if(z.partout)return`<span class="alerte">Ton produit est le meilleur sur tous les critères : ce n'est pas réaliste. Accepte un compromis sur au moins un critère.</span>`;
+ const t=`${fr(z.tot[3])} points sur ${z.max}, contre ${fr(z.tot[z.g])} pour ${esc(nomP(z.g))} dans ce nouveau classement`;
+ if(z.rang>1)return`<span class="alerte">Il serait classé ${z.rang}e avec ${t}. Améliore le critère qui compte le plus pour ${esc(K().nom)}.</span>`;
+ return`Ton produit idéal serait 1er avec ${t}. ${S.idealComp.trim()&&S.idealSol.trim()?"<b>Défi prêt : montre-le au prof pour valider le bonus.</b>":"Explique maintenant le compromis et la solution technique."}`}
+const bonusHtml=()=>!finie()?`<h3>Défi bonus : le produit idéal (+ 1 point)</h3><p class="aide">Termine ta fiche (recommandation, arguments, point faible, réponse au bilan) pour débloquer ce défi.</p>`
+:`<h3>Défi bonus : le produit idéal (+ 1 point)</h3><p class="aide">Tu es maintenant le concepteur. Imagine le produit qui battrait les 3 autres pour ${esc(K().nom)}, sans tricher : un vrai produit a toujours des compromis.</p>
+<div class="champs">${S.crit.map((c,k)=>champ(`${esc(c.nom)} (${c.type==="qual"?"note de 0 à 4":esc(c.u)})`,`ideal.${k}`,S.ideal[k],'inputmode="decimal"')).join("")}</div>
+<p id="bonus-res" class="phrase" role="status" style="margin:12px 0">${bonusRes()}</p>
+${zone("Quel compromis as-tu accepté, et pourquoi est-il réaliste ?","idealComp",S.idealComp)}<div style="margin-top:12px">${champ("Quelle solution technique (composant, matériau) permet d'atteindre ta valeur la plus importante ?","idealSol",S.idealSol)}</div>`;
+function majBonus(){const b=$("#bonus");if(!b)return;const l=String(!finie());if(b.dataset.lock!==l){b.dataset.lock=l;b.innerHTML=bonusHtml()}else if($("#bonus-res"))$("#bonus-res").innerHTML=bonusRes()}
+const bonusFiche=()=>{if(!finie()||!S.ideal.some(v=>v.trim()))return"";const z=ideal();return`<h3>Défi bonus : le produit idéal</h3><p>${S.crit.map((c,k)=>`${esc(c.nom)} : ${esc(S.ideal[k])}${c.type==="qual"?"/4":" "+esc(c.u)}`).join(" ; ")}.</p>${z.manquant?"":`<p>${z.hb?"Hors budget.":z.partout?"Meilleur partout : pas de compromis.":`Classement : ${z.rang}${z.rang===1?"er":"e"}, ${fr(z.tot[3])} points sur ${z.max}.`}</p>`}<p><b>Compromis :</b> ${esc(S.idealComp)}</p><p><b>Solution technique :</b> ${esc(S.idealSol)}</p>`};
 const grille=()=>`<section class="grille"><h3>Évaluation${S.nom.trim()?" de "+esc(S.nom.trim()):""}</h3><table><thead><tr><th>Atteint si</th><th>Points</th><th>Élève</th>${NIV.map((n,i)=>`<th>${n}<br>× ${["0","0,5","0,8","1"][i]}</th>`).join("")}</tr></thead><tbody>${GRILLE.map((g,i)=>`<tr><td><b>${g[0]}</b> : ${g[2]}</td><td>${g[1]}</td><td>${NIV[S.auto[i]]||""}</td>${NIV.map(()=>'<td><span class="case"></span></td>').join("")}</tr>`).join("")}</tbody></table>
-<p class="pied"><span><span class="case"></span> Défi d'équipe validé (+ 0,5)</span><span><span class="case"></span> Fiche relue${S.relu.trim()?` par ${esc(S.relu)}`:" par ........................"}</span><b>Note : .......... / 20</b></p><p>Remarque du prof : ...........................................................................................................</p></section>`;
+<p class="pied"><span><span class="case"></span> Défi d'équipe validé (+ 0,5)</span><span><span class="case"></span> Défi bonus validé (+ 1)</span><span><span class="case"></span> Fiche relue${S.relu.trim()?` par ${esc(S.relu)}`:" par ........................"}</span><b>Note : .......... / 20</b></p><p>Remarque du prof : ...........................................................................................................</p></section>`;
 /* affichage */
 const champ=(lib,p,v,x="")=>`<label class="f"><span>${lib}</span><input type="text" data-p="${p}" value="${esc(v)}" ${x}></label>`;
 const zone=(lib,p,v,x="")=>`<label class="f"><span>${lib}</span><textarea data-p="${p}" ${x}>${esc(v)}</textarea></label>`;
@@ -224,6 +248,7 @@ ${!S.impVu?`<p class="aide" style="margin-bottom:14px">Tu as une carte Imprévu 
 return`<div class="noprint"><h2>Ton conseil à ${esc(K().nom)}</h2><p class="intro">Écris ta recommandation. La fiche se remplit en dessous, prête à imprimer ou à enregistrer en PDF.</p>
 <fieldset><legend>Je recommande</legend>${choix("reco",S.reco,[0,1,2].filter(i=>r.ok[i]).map(i=>[L[i],lettre(i)+esc(nomP(i))]))}</fieldset><div class="champs">${zone("car (2 arguments chiffrés)","car",S.car)}${zone("malgré (1 point faible)","malgre",S.malgre)}</div><div style="margin-top:12px">${zone(esc(C().bilan),"bilan",S.bilan)}</div>
 <div class="defi"><h3>Défi d'équipe : ${df[0]}</h3><p>${df[1]}</p><p>Fais-le valider par le prof : + 0,5 point pour chacun.</p></div>
+<div class="bloc" id="bonus" data-lock="${!finie()}" style="margin-top:26px;border-color:var(--or)">${bonusHtml()}</div>
 <div class="bloc" style="margin-top:26px"><h3>Je m'évalue</h3><p class="aide">Ton choix apparaît sur la fiche. Le prof coche ensuite son propre avis.</p>${GRILLE.map((g,i)=>`<fieldset><legend><b>${g[0]}</b> (${g[1]} points) : ${g[2]}</legend><div class="chips">${NIV.map((n,j)=>`<button type="button" class="chip" data-auto="${i}" data-v="${j}" aria-pressed="${S.auto[i]===String(j)}">${n}</button>`).join("")}</div></fieldset>`).join("")}<div style="margin-top:14px;max-width:340px">${champ("Fiche relue par (nom du camarade)","relu",S.relu,'autocomplete="off"')}</div></div><div class="actions"><button class="btn sec" data-a="retour">Retour</button><button class="btn" data-a="imprime">Imprimer ou enregistrer en PDF</button></div></div><div id="fiche">${fiche(m,r,z)}</div>`}];
 const memeTete=(a,b)=>{const f=r=>r.ordre.filter(i=>r.rang[i]===1).sort().join();return f(a)===f(b)};
 const simTxt=(r,s)=>memeTete(r,s)?`${esc(nomP(s.ordre[0]))} reste en tête.`:`Le gagnant change : ${s.ordre.filter(i=>s.rang[i]===1).map(i=>esc(nomP(i))).join(" à égalité avec ")}.`;
@@ -235,14 +260,14 @@ ${tableau(m,r).replace('class="defile"','class="defile" style="margin:10px 0 4px
 <h3>Justification des coefficients</h3>${S.crit.map(x=>`<p><b>${esc(x.nom)}, ${x.coef} :</b> ${esc(x.why)}${x.type==="perf"?` (flux : ${esc(x.flux)})`:""}${x.type==="qual"?` (0 : ${esc(x.e0)} ; 4 : ${esc(x.e4)})`:""}</p>`).join("")}
 <h3>Imprévu : ${IMP[S.imp][0]}</h3><p>${esc(z.info.replace(/\.$/,""))}. Nouveaux totaux : ${z.r.ordre.map(i=>`${esc(nomP(i))} : ${fr(z.r.tot[i])}`).join(" ; ")}.</p><p>${esc(S.impTxt)}</p>
 <h3>Conclusion</h3><p>Je recommande <b>${S.reco?esc(nomP(L.indexOf(S.reco))):t}</b> car ${S.car.trim()?esc(S.car):t}, malgré ${S.malgre.trim()?esc(S.malgre):t}.</p><p><b>${esc(c.bilan)}</b> ${S.bilan.trim()?esc(S.bilan):t}</p>
-<h3>Sources</h3>${S.prod.map((p,i)=>`<p>${L[i]}. ${esc(p.nom)} : ${esc(p.src)}</p>`).join("")}${grille()}`}
+<h3>Sources</h3>${S.prod.map((p,i)=>`<p>${L[i]}. ${esc(p.nom)} : ${esc(p.src)}</p>`).join("")}${bonusFiche()}${grille()}`}
 function nav(){const a=atteint();$("#nav").innerHTML=ETAPES.map((e,i)=>`<li class="${i<a?"ok":""}"><button data-go="${i}" ${i===S.etape?'aria-current="step"':""} ${i>a?"disabled":""}><b>${i+1}</b>${e}</button></li>`).join("");const n=$("nav"),c=$("[aria-current]");if(c)n.scrollLeft=c.parentNode.offsetLeft-120}
 function rendu(haut){if(S.etape>atteint())S.etape=atteint();const p=$("#page"),s=S.etape===0;const vue=V[S.etape]();p.className="page"+(s?" seul":"");p.innerHTML=s?vue:etiquette()+`<section>${vue}</section>`;nav();garde();if(haut)scrollTo(0,0)}
 const pose=(p,v)=>{const k=p.split(".");let o=S;while(k.length>1)o=o[k.shift()];o[k[0]]=v};
 /* une donnée changée en amont rejoue le calcul et l'imprévu */
 function relance(p){if(/^(prod\.\d\.prix|crit)/.test(p)&&!/\.(why|e0|e4|flux|nom)$/.test(p)||p==="ok"){S.prono="";S.calc=false;S.essai="";S.rates=0;S.impVu=false;S.impProno="";S.impTxt="";S.reco="";sim=null}}
 document.addEventListener("input",e=>{const t=e.target,p=t.dataset.p;
- if(p){pose(p,t.value);relance(p);if(/prix$/.test(p)){const i=p.split(".")[1];$(`[data-hb="${i}"]`).hidden=!(num(t.value)>budget())}if(S.etape===6)$("#fiche").innerHTML=fiche(modele(),calcule(modele()),imprevu(S.imp));nav();garde()}
+ if(p){pose(p,t.value);relance(p);if(/prix$/.test(p)){const i=p.split(".")[1];$(`[data-hb="${i}"]`).hidden=!(num(t.value)>budget())}if(S.etape===6){$("#fiche").innerHTML=fiche(modele(),calcule(modele()),imprevu(S.imp));majBonus()}nav();garde()}
  if(t.dataset.sim){sim=sim||S.crit.map(c=>c.coef);sim[t.dataset.sim]=+t.value;const m=modele(),r=calcule(m),ms={...m,crit:m.crit.map((c,i)=>({...c,coef:sim[i]}))},rs=calcule(ms);$(`[data-sv="${t.dataset.sim}"]`).textContent=t.value;$("#simres").innerHTML=simTxt(r,rs);$("#simb").innerHTML=barres(ms,rs)}});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset.ok){const[i,k]=t.dataset.ok.split(".");S.prod[i].ok[k]=t.checked;relance("ok");nav();garde()}
  if(t.dataset.a==="papier"&&t.value){S.carte=+t.value;errs=[];rendu()}if(t.dataset.a==="impsel"){S.imp=+t.value;rendu()}
